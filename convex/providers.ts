@@ -152,3 +152,35 @@ export const runMenu = internalAction({
     return { ok: true };
   },
 });
+
+
+export const runPreview = internalAction({
+  args: { url: v.string() },
+  handler: async (_ctx, args): Promise<{ ok: boolean; code?: string; items?: any[] }> => {
+    if (!/^https:\/\//.test(args.url)) return { ok: false, code: "invalidUrl" };
+    let markdown: string;
+    try {
+      markdown = await scrapeMenu(args.url);
+    } catch (err) {
+      const code = err instanceof Error && err.message === "menuUnreadable" ? "menuUnreadable" : "scrapeUnavailable";
+      return { ok: false, code };
+    }
+    let extracted: { complete: boolean; items: any[] };
+    try {
+      extracted = await extractMenu({ kind: "text", text: markdown });
+    } catch (err) {
+      const raw = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      const safe = raw.replace(/[A-Za-z0-9_-]{24,}/g, "<redacted>").slice(0, 260);
+      console.error(`extractMenu(guest) failed (keyPresent=${Boolean(process.env.TOKENFACTORY_API_KEY)}): ${safe}`);
+      return { ok: false, code: "modelUnavailable" };
+    }
+    if (!extracted.complete || extracted.items.length === 0) return { ok: false, code: "menuUnreadable" };
+    const items = extracted.items.slice(0, 10).map((it: any) => ({
+      id: Number(it.id),
+      label: String(it.label ?? ""),
+      snippet: String(it.snippet ?? ""),
+      hints: Array.isArray(it.hints) ? it.hints.map((h: any) => String(h)) : [],
+    }));
+    return { ok: true, items };
+  },
+});

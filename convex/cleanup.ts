@@ -222,6 +222,26 @@ export const sweep = internalMutation({
       if (op._creationTime <= now - CHECK_TTL_MS) await ctx.db.delete("operations", op._id);
     }
 
+    // 5) Expired public releases stop being served; stale guest limits and invites are reaped.
+    const releases = await ctx.db.query("releases").order("desc").take(200);
+    for (const r of releases) {
+      if (r.revokedAt === undefined && r.expiresAt <= now) {
+        await ctx.db.patch("releases", r._id, { revokedAt: now });
+      }
+    }
+    const anon = await ctx.db.query("anonReservations").take(200);
+    for (const a of anon) {
+      if (a.expiresAt <= now) await ctx.db.delete("anonReservations", a._id);
+    }
+    const reqs = await ctx.db.query("requests").take(200);
+    for (const r of reqs) {
+      if (r.expiresAt <= now) await ctx.db.delete("requests", r._id);
+    }
+    const invites = await ctx.db.query("invites").take(200);
+    for (const i of invites) {
+      if (i.expiresAt <= now) await ctx.db.delete("invites", i._id);
+    }
+
     return { ok: true as const, expiredDrafts, mediaRemoved, checksDeleted, passesRevoked, queueProcessed };
   },
 });

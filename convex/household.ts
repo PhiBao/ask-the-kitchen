@@ -47,7 +47,8 @@ export const mine = query({
       savingAllowed: found.home.savingAllowed,
       sets: sets.map((s) => ({ slot: s.slot, targets: s.targets, revision: s.revision })),
       memberCount: members.length,
-      pendingRequests: found.membership.role === "owner" ? pending.map((r) => r.sub) : [],
+      members: members.map((m) => ({ sub: m.sub, role: m.role, isYou: m.sub === identity.subject })),
+      pendingRequests: found.membership.role === "owner" ? pending.filter((r) => r.expiresAt > Date.now()).map((r) => r.sub) : [],
       checks: checks.map((c) => ({
         id: c._id,
         stage: c.stage,
@@ -106,6 +107,14 @@ export const join = mutation({
     if (!invite || invite.usedAt !== undefined || invite.expiresAt <= Date.now()) {
       throw new Error("invalid");
     }
+    const existingMember = await ctx.db
+      .query("members")
+      .withIndex("by_home_sub", (q) => q.eq("home", invite.home).eq("sub", sub))
+      .first();
+    if (existingMember) {
+      await ctx.db.patch("invites", invite._id, { usedAt: Date.now() });
+      return { pending: false as const, member: true as const };
+    }
     const existingRequest = await ctx.db
       .query("requests")
       .withIndex("by_home_sub", (q) => q.eq("home", invite.home).eq("sub", sub))
@@ -117,6 +126,8 @@ export const join = mutation({
         expiresAt: Date.now() + 15 * 60 * 1000,
       });
     }
+    // Single-use: once a person has requested access, the same link cannot be used again.
+    await ctx.db.patch("invites", invite._id, { usedAt: Date.now() });
     return { pending: true as const };
   },
 });
@@ -129,7 +140,7 @@ export const approve = mutation({
       .query("requests")
       .withIndex("by_home_sub", (q) => q.eq("home", args.home).eq("sub", args.sub))
       .first();
-    if (!request) throw new Error("notFound");
+    if (!request || request.expiresAt <= Date.now()) throw new Error("notFound");
     const already = await ctx.db
       .query("members")
       .withIndex("by_home_sub", (q) => q.eq("home", args.home).eq("sub", args.sub))
@@ -167,6 +178,16 @@ export const remove = mutation({
       .collect();
     for (const c of homeChecks) await revokePasses(ctx, c._id);
     return { ok: true as const };
+  },
+});
+
+export const leave = mutation({
+  args: { home: v.id("homes") },
+  handler: async (ctx, args) => {
+    const { sub, membership } = await requireMembership(ctx, args.home);
+    if (membership.role === "owner") throw new Error("invalid");
+    await ctx.db.delete("members", membership._id);
+    return { ok: true as const, sub };
   },
 });
 

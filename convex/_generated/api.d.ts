@@ -23,6 +23,7 @@ import type * as menus from "../menus.js";
 import type * as model from "../model.js";
 import type * as passes from "../passes.js";
 import type * as pilot from "../pilot.js";
+import type * as proof from "../proof.js";
 import type * as providers from "../providers.js";
 import type * as signature from "../signature.js";
 
@@ -48,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   model: typeof model;
   passes: typeof passes;
   pilot: typeof pilot;
+  proof: typeof proof;
   providers: typeof providers;
   signature: typeof signature;
 }>;

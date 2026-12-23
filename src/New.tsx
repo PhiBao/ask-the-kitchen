@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@workos-inc/authkit-react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
@@ -50,6 +50,8 @@ const TOP_NINE = TARGETS.filter((t) => t !== "gluten");
 export function NewCheck() {
   const { user, signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const preloadTargets = (location.state as { targets?: unknown } | null)?.targets;
   const branches = useQuery(api.checks.branches);
   const household = useQuery(api.household.mine, user ? {} : "skip");
   const createCheck = useMutation(api.checks.create);
@@ -72,7 +74,11 @@ export function NewCheck() {
   const [readState, setReadState] = useState<"idle" | "reading" | "done">("idle");
   const [chosen, setChosen] = useState<number[]>([]);
   const [confirmed, setConfirmed] = useState<number[]>([]);
-  const [targets, setTargets] = useState<Target[]>([]);
+  const [targets, setTargets] = useState<Target[]>(() =>
+    Array.isArray(preloadTargets)
+      ? [...new Set(preloadTargets.filter((t): t is Target => TARGETS.includes(t as Target)))].slice(0, 3)
+      : [],
+  );
   const [saveAs, setSaveAs] = useState<number | "">("");
   const [savedNote, setSavedNote] = useState("");
 

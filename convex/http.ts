@@ -255,4 +255,93 @@ http.route({
   }),
 });
 
+
+http.route({
+  pathPrefix: "/proof/",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const url = new URL(request.url);
+    const releaseRef = decodeURIComponent(url.pathname.slice("/proof/".length)).replace(/\/+$/, "");
+    if (!/^[a-z0-9][a-z0-9-]{2,63}$/.test(releaseRef)) return json(404, { ok: false, error: "notFound" });
+    const data: any = await ctx.runQuery(internal.proof.getActive, { releaseRef });
+    if (!data) return json(404, { ok: false, error: "notFound" });
+    return new Response(JSON.stringify({ ok: true, ...data }), {
+      status: 200,
+      headers: {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        "referrer-policy": "no-referrer",
+        "x-robots-tag": "noindex, nofollow",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  }),
+});
+
+function previewCors(origin: string | null, allowed: string | undefined): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (origin && allowed && origin === allowed) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Headers"] = "Content-Type";
+    headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+    headers["Vary"] = "Origin";
+  }
+  return headers;
+}
+
+http.route({
+  path: "/preview",
+  method: "OPTIONS",
+  handler: httpAction(async (_ctx, request) => {
+    const allowed = (env as any).APP_ORIGIN as string | undefined;
+    return new Response(null, { status: 204, headers: previewCors(request.headers.get("origin"), allowed) });
+  }),
+});
+
+http.route({
+  path: "/preview",
+  method: "POST",
+  handler: httpAction(async (ctx, request) => {
+    const allowed = (env as any).APP_ORIGIN as string | undefined;
+    const origin = request.headers.get("origin");
+    if (origin && allowed && origin !== allowed) {
+      return new Response(JSON.stringify({ ok: false, code: "forbidden" }), { status: 403, headers: { "content-type": "application/json" } });
+    }
+    const cors = previewCors(origin, allowed);
+    const reply = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json", "cache-control": "no-store", ...cors },
+      });
+    const raw = await request.arrayBuffer();
+    if (raw.byteLength > 8 * 1024) return reply(413, { ok: false, code: "tooLarge" });
+    let payload: any;
+    try {
+      payload = JSON.parse(new TextDecoder().decode(raw));
+    } catch {
+      return reply(400, { ok: false, code: "invalid" });
+    }
+    if (
+      payload?.adultConfirm !== true ||
+      typeof payload?.branchSlug !== "string" ||
+      typeof payload?.url !== "string"
+    ) {
+      return reply(400, { ok: false, code: "invalid" });
+    }
+    const ip = (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim()
+      || request.headers.get("cf-connecting-ip")
+      || "";
+    const secret = (env as any).PREVIEW_HMAC_SECRET || (env as any).WORKER_SHARED_SECRET || "guest-preview";
+    const day = Math.floor(Date.now() / 86_400_000);
+    const ipHash = ip ? await sha256Hex(`${day}:${ip}:${secret}`) : undefined;
+    const result: any = await ctx.runAction(internal.menus.previewGuest, {
+      branchSlug: payload.branchSlug,
+      url: payload.url,
+      adultConfirm: true,
+      ipHash,
+    });
+    return reply(200, result);
+  }),
+});
+
 export default http;

@@ -193,7 +193,8 @@ export default defineSchema({
     revokedAt: v.optional(v.number()),
   })
     .index("by_check", ["check"])
-    .index("by_expiresAt", ["expiresAt"]),
+    .index("by_expiresAt", ["expiresAt"])
+    .index("by_releaseRef", ["releaseRef"]),
 
   budgets: defineTable({
     key: v.string(),

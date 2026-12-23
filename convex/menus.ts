@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { action, internalMutation, internalQuery } from "./_generated/server";
+import { action, internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
@@ -168,5 +168,100 @@ export const analyze = action({
       return { ok: false, code: result.code ?? "unavailable" };
     }
     return { ok: true, revision: args.revision + 1 };
+  },
+});
+
+
+export const loadPreviewBranch = internalQuery({
+  args: { slug: v.string() },
+  handler: async (ctx, args) => {
+    const branch = await ctx.db
+      .query("branches")
+      .withIndex("by_slug", (q) => q.eq("slug", args.slug))
+      .first();
+    if (!branch || branch.rehearsal === true || !branch.menuUrl || !branch.publicSourceUrl) return null;
+    return {
+      name: branch.name,
+      address: branch.address,
+      timezone: branch.timezone,
+      menuUrl: branch.menuUrl,
+      publicSourceUrl: branch.publicSourceUrl,
+    };
+  },
+});
+
+/** Server-enforced guest planner limits: global 5/hour and per-IP hash 8/day. */
+export const reserveGuestPreview = internalMutation({
+  args: { ipHash: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const hour = Math.floor(now / 3_600_000);
+    const day = Math.floor(now / 86_400_000);
+    const checks: Array<{ key: string; limit: number; expiresAt: number }> = [
+      { key: `guest:hour:${hour}`, limit: 5, expiresAt: (hour + 1) * 3_600_000 },
+    ];
+    if (args.ipHash) {
+      checks.push({ key: `guest:day:${day}:${args.ipHash}`, limit: 8, expiresAt: (day + 1) * 86_400_000 });
+    }
+    const docs: any[] = [];
+    for (const c of checks) {
+      const existing = await ctx.db
+        .query("anonReservations")
+        .withIndex("by_key", (q) => q.eq("key", c.key))
+        .first();
+      const count = existing && existing.expiresAt > now ? existing.count : 0;
+      if (count + 1 > c.limit) throw new Error("limit");
+      docs.push({ existing, c, count });
+    }
+    for (const d of docs) {
+      if (d.existing) {
+        await ctx.db.patch("anonReservations", d.existing._id, {
+          count: d.count + 1,
+          expiresAt: d.c.expiresAt,
+        });
+      } else {
+        await ctx.db.insert("anonReservations", { key: d.c.key, count: 1, expiresAt: d.c.expiresAt });
+      }
+    }
+    return { ok: true as const };
+  },
+});
+
+export const previewGuest = internalAction({
+  args: {
+    branchSlug: v.string(),
+    url: v.string(),
+    adultConfirm: v.boolean(),
+    ipHash: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<{ ok: boolean; code?: string; branch?: any; menu?: any[] }> => {
+    if (!args.adultConfirm) return { ok: false, code: "consentRequired" };
+    const branch: any = await ctx.runQuery(internal.menus.loadPreviewBranch, { slug: args.branchSlug });
+    if (!branch) return { ok: false, code: "notFound" };
+    if (args.url !== branch.publicSourceUrl || branch.menuUrl !== branch.publicSourceUrl) {
+      return { ok: false, code: "invalidUrl" };
+    }
+    try {
+      await ctx.runMutation(internal.menus.reserveGuestPreview, { ipHash: args.ipHash });
+    } catch {
+      return { ok: false, code: "limit" };
+    }
+    try {
+      await ctx.runMutation(internal.budget.reserve, { kind: "menus", cents: 2, units: 1 });
+    } catch {
+      return { ok: false, code: "limit" };
+    }
+    let result: { ok: boolean; code?: string; items?: any[] };
+    try {
+      result = await ctx.runAction(internal.providers.runPreview, { url: branch.menuUrl });
+    } catch {
+      result = { ok: false, code: "unavailable" };
+    }
+    if (!result.ok) return { ok: false, code: result.code ?? "unavailable" };
+    return {
+      ok: true,
+      branch: { name: branch.name, address: branch.address, timezone: branch.timezone, url: branch.publicSourceUrl },
+      menu: result.items ?? [],
+    };
   },
 });

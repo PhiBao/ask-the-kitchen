@@ -111,7 +111,8 @@ function Callback() {
   const navigate = useNavigate();
   useEffect(() => {
     if (!isLoading) {
-      const t = window.setTimeout(() => navigate("/", { replace: true }), 50);
+      const dest = window.sessionStorage.getItem("atk_invite") ? "/household" : "/";
+      const t = window.setTimeout(() => navigate(dest, { replace: true }), 50);
       return () => window.clearTimeout(t);
     }
   }, [isLoading, navigate]);
