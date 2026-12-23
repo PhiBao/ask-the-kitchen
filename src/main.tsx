@@ -149,7 +149,7 @@ const client = convexUrl ? new ConvexReactClient(convexUrl) : null;
 let app: React.ReactNode;
 if (client && workosClientId) {
   app = (
-    <AuthKitProvider clientId={workosClientId} redirectUri={workosRedirect}>
+    <AuthKitProvider clientId={workosClientId} redirectUri={workosRedirect} devMode>
       <ConvexProviderWithAuthKit client={client} useAuth={useAuth}>
         <App />
       </ConvexProviderWithAuthKit>

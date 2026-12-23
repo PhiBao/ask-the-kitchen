@@ -133,7 +133,10 @@ export const runMenu = internalAction({
     let extracted: { complete: boolean; items: any[] };
     try {
       extracted = await extractMenu(modelInput);
-    } catch {
+    } catch (err) {
+      const raw = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+      const safe = raw.replace(/[A-Za-z0-9_-]{24,}/g, "<redacted>").slice(0, 260);
+      console.error(`extractMenu failed (keyPresent=${Boolean(process.env.TOKENFACTORY_API_KEY)}): ${safe}`);
       return { ok: false, code: "modelUnavailable" };
     }
     if (!extracted.complete || extracted.items.length === 0) {
