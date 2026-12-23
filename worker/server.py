@@ -104,9 +104,12 @@ async def accept_call(request: Request, background: BackgroundTasks) -> JSONResp
 async def _run_call_safe(attempt: dict[str, Any]) -> None:
     try:
         await run_call(attempt)
-    except Exception:
+    except Exception as exc:
+        print(f"atk: run_call failed {type(exc).__name__}: {str(exc)[:160]}", flush=True)
         try:
-            await _emit_raw(attempt["attemptId"], 99, "ended", {"reason": "failed"})
+            st = await _convex_post("/worker/status", {"attemptId": attempt["attemptId"]})
+            next_seq = int(st.get("lastSeq", 0)) + 1
+            await _emit_raw(attempt["attemptId"], next_seq, "ended", {"reason": "failed"})
         except Exception:
             pass
     finally:

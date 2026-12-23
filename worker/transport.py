@@ -60,22 +60,28 @@ class ConsentGate:
             self.decision = ConsentDecision.TIMEOUT
         return self.decision
 
+    def reset_window(self, timeout_s: float) -> None:
+        """Start the consent countdown now (after prompt playout) while keeping a decision."""
+        if self.decision is None:
+            self.started_at = self._clock()
+            self.timeout_s = timeout_s
+
 
 def disclosure_text(caller_org: str, callback_number: str, branch_name: str, *, test_only: bool = False) -> str:
+    """Short spoken disclosure: AI identity, purpose, recording consent keys, decline key.
+
+    The callback number is intentionally not read aloud; it lives in the written
+    authorization. `branch_name` and `callback_number` stay in the signature for
+    the written record and logs, not the spoken script.
+    """
     if test_only:
         return (
-            f"Hello, this is an automated transport test from {caller_org}. "
-            "This call is not recording. If you are the designated tester, "
-            "press 1 to confirm the keypad test passed. Press 9 to decline."
+            f"Hi, this is {caller_org}, an automated transport test. No audio is recorded. "
+            "Press 1 to confirm the test, or 9 to decline."
         )
     return (
-        f"Hello, this is an AI caller from {caller_org}, calling {branch_name} "
-        f"about menu ingredients and shared equipment, at a prearranged time. "
-        f"Our callback number is {callback_number}. If you are the designated "
-        "adult who agreed in writing to this call, press 1 to agree to be "
-        "recorded and transcribed so your answers can be shared as shown in "
-        "the written authorization. Press 9 to decline and end the call. "
-        "Otherwise, please hang up and we will not proceed."
+        f"Hi, this is {caller_org}, an AI assistant calling at the prearranged time about menu ingredients. "
+        "Press 1 to agree to recording and transcription of your answers; press 9 to decline."
     )
 
 
@@ -154,6 +160,12 @@ async def dial_and_wait_consent(
 
     trace: list[str] = []
 
+    def on_participant_event(*args) -> None:
+        ident = getattr(args[0], "identity", None) if args else None
+        if ident == participant_identity and not waiter.done():
+            session.error = "left"
+            waiter.set_result(ConsentDecision.FAILED)
+
     def on_dtmf(dtmf) -> None:
         ident = dtmf.participant.identity if dtmf.participant else None
         trace.append(f"dtmf id={ident} digit={dtmf.digit} decided={gate.decision}")
@@ -167,6 +179,7 @@ async def dial_and_wait_consent(
             waiter.set_result(result)
 
     room.on("sip_dtmf_received", on_dtmf)
+    room.on("participant_disconnected", on_participant_event)
 
     for ev_name in ("participant_connected", "participant_disconnected", "track_published", "track_subscribed", "disconnected"):
         def _mk(name):
@@ -212,6 +225,8 @@ async def dial_and_wait_consent(
         session.trace = trace
 
         frame_count = 0
+        gate.timeout_s = 120.0
+        gate.begin()
         async with http_context.open():
             tts = assemblyai.TTS(api_key=assembly_key, voice="aai-montgomery", sample_rate=24000)
             async for out in tts.synthesize(disclosure_text(caller_org, callback_number, branch_name, test_only=test_only)):
@@ -219,7 +234,8 @@ async def dial_and_wait_consent(
                 frame_count += 1
             await source.wait_for_playout()
         trace.append(f"disclosure frames={frame_count}")
-        gate.begin()
+        if gate.decision is None:
+            gate.reset_window(timeout_s)
         trace.append("consent window open")
         try:
             session.decision = await asyncio.wait_for(asyncio.shield(waiter), timeout=timeout_s + 2)
@@ -296,6 +312,8 @@ class LiveInterviewIO:
     def _on_track_published(self, publication, participant) -> None:
         from livekit import rtc
 
+        ident = participant.identity if participant is not None else None
+        print(f"atk: track_published id={ident} kind={getattr(publication, 'kind', None)} subscribed={getattr(publication, 'subscribed', None)}", flush=True)
         if participant is None or participant.identity != self.staff_identity:
             return
         if getattr(publication, "kind", None) == rtc.TrackKind.KIND_AUDIO and not publication.subscribed:
@@ -304,6 +322,8 @@ class LiveInterviewIO:
     def _on_track_subscribed(self, track, publication, participant) -> None:
         from livekit import rtc
 
+        ident = participant.identity if participant is not None else None
+        print(f"atk: track_subscribed id={ident} kind={getattr(track, 'kind', None)}", flush=True)
         if participant is None or participant.identity != self.staff_identity:
             return
         if getattr(track, "kind", None) == rtc.TrackKind.KIND_AUDIO:
@@ -312,13 +332,18 @@ class LiveInterviewIO:
     async def _consume_audio(self, track) -> None:
         from livekit import rtc
 
+        frames = 0
         try:
+            print("atk: audio consumer start", flush=True)
             stream = rtc.AudioStream(track, sample_rate=16000, num_channels=1)
             async for event in stream:
                 frame = event.frame
                 pcm = bytes(frame.data)
                 if not pcm:
                     continue
+                frames += 1
+                if frames == 1:
+                    print(f"atk: first audio frame bytes={len(pcm)} sr={frame.sample_rate} spc={frame.samples_per_channel}", flush=True)
                 self.recorder.append(pcm)
                 if self._stream is not None:
                     self._stream.push_frame(
@@ -326,16 +351,26 @@ class LiveInterviewIO:
                     )
                 if self.recorder.ended:
                     break
-        except Exception:
+        except asyncio.CancelledError:
+            print(f"atk: audio consumer cancelled frames={frames}", flush=True)
+            raise
+        except Exception as exc:
+            print(f"atk: audio consumer error {type(exc).__name__}: {str(exc)[:140]}", flush=True)
             self.closed.set()
         finally:
+            print(f"atk: audio consumer ended frames={frames}", flush=True)
             self._audio_done.set()
 
     async def _consume_stt(self) -> None:
         from livekit.agents import stt as stt_mod
 
+        events = 0
         try:
+            print("atk: stt consumer start", flush=True)
             async for event in self._stream:
+                events += 1
+                if events <= 6 or event.type == stt_mod.SpeechEventType.FINAL_TRANSCRIPT:
+                    print(f"atk: stt event {event.type.value}", flush=True)
                 if event.type == stt_mod.SpeechEventType.START_OF_SPEECH:
                     if self.interview is not None:
                         self.interview.state.on_speech_start(int(self.recorder.duration_ms))
@@ -354,7 +389,11 @@ class LiveInterviewIO:
                             "endMs": int(end_s * 1000) if end_s else int(self.recorder.duration_ms),
                         }
                     )
-        except Exception:
+        except asyncio.CancelledError:
+            print(f"atk: stt consumer cancelled events={events}", flush=True)
+            raise
+        except Exception as exc:
+            print(f"atk: stt consumer error {type(exc).__name__}: {str(exc)[:140]}", flush=True)
             self.closed.set()
 
     async def start(self) -> None:
@@ -365,10 +404,16 @@ class LiveInterviewIO:
         self._stream = self.stt_client.stream()
         self._tasks.append(asyncio.create_task(self._consume_audio_guard()))
         self._tasks.append(asyncio.create_task(self._consume_stt()))
+        print(
+            "atk: io.start participants="
+            + ",".join(f"{p.identity}:{len(list(p.track_publications.values()))}" for p in self.room.remote_participants.values()),
+            flush=True,
+        )
         for participant in self.room.remote_participants.values():
             if participant.identity != self.staff_identity:
                 continue
             for publication in participant.track_publications.values():
+                print(f"atk: subscribing kind={publication.kind} audio={rtc.TrackKind.KIND_AUDIO}", flush=True)
                 if publication.kind == rtc.TrackKind.KIND_AUDIO:
                     publication.set_subscribed(True)
 
@@ -414,12 +459,12 @@ class LiveInterviewIO:
         for task in self._tasks:
             try:
                 await task
-            except Exception:
+            except (asyncio.CancelledError, Exception):
                 pass
         try:
             if self._stream is not None:
                 await self._stream.aclose()
-        except Exception:
+        except (asyncio.CancelledError, Exception):
             pass
         self.recorder.finish()
 

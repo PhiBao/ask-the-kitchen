@@ -75,7 +75,7 @@ export function buildQuestions(items: MenuItem[], chosenIds: readonly number[], 
 }
 
 export const CONSENT_PROMPT =
-  "This is Ask the Kitchen, an AI caller. This call is recorded and transcribed, and your answers may be shown in a private summary. Press 1 only if you agree. Press 9 to decline.";
+  "Hi, this is Ask the Kitchen, an AI assistant calling at the prearranged time about menu ingredients. Press 1 to agree to recording and transcription of your answers; press 9 to decline.";
 
 export const CLOSING_LINE =
   "Thank you. That is all we will ask. Please confirm any details with the diner at the table.";

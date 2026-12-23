@@ -220,9 +220,14 @@ export const myPermit = query({
       .query("permits")
       .withIndex("by_home_grant", (q) => q.eq("home", args.home))
       .collect();
-    return permits
-      .filter((p) => p.operatorSub === sub && p.expiresAt > Date.now())
-      .map((p) => ({ grant: p.grant, expiresAt: p.expiresAt }));
+    const out = [];
+    for (const p of permits) {
+      if (p.operatorSub !== sub || p.expiresAt <= Date.now()) continue;
+      const g = await ctx.db.get("grants", p.grant);
+      if (!g || g.revokedAt !== undefined || g.consumedAt !== undefined || g.slotEnd <= Date.now()) continue;
+      out.push({ grant: p.grant, expiresAt: p.expiresAt });
+    }
+    return out;
   },
 });
 

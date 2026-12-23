@@ -57,8 +57,13 @@ def test_late_digit_after_deadline_is_timeout_not_consent():
 
 def test_disclosure_identifies_ai_recording_and_decline():
     text = disclosure_text("Ask the Kitchen", "+1 555 0100", "Test Bistro")
-    assert "AI caller" in text
-    assert "recorded and transcribed" in text
-    assert "press 1" in text.lower()
-    assert "press 9" in text.lower()
-    assert "+1 555 0100" in text
+    assert "AI assistant" in text
+    assert "recording and transcription" in text
+    assert "Press 1" in text
+    assert "press 9" in text
+    assert "+1 555 0100" not in text  # phone number is not read aloud
+    assert len(text.split()) <= 34
+
+    test_text = disclosure_text("Ask the Kitchen", "+1 555 0100", "Test Bistro", test_only=True)
+    assert "No audio is recorded" in test_text
+    assert "+1 555 0100" not in test_text

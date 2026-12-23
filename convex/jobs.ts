@@ -315,7 +315,7 @@ export const status = internalMutation({
     const revoked = grant?.revokedAt !== undefined;
     const expired = Date.now() > Math.min(grant?.slotEnd ?? 0, job.leaseUntil);
     const stop = stopStages.includes(check.stage) || revoked || expired || TERMINAL_JOB_STATES.includes(job.state);
-    return { ok: true as const, stop, reason: revoked ? "revoked" : expired ? "expired" : check.stage };
+    return { ok: true as const, stop, reason: revoked ? "revoked" : expired ? "expired" : check.stage, lastSeq: job.lastSeq };
   },
 });
 
@@ -328,7 +328,10 @@ export const watchdog = internalMutation({
       .first();
     if (!job || TERMINAL_JOB_STATES.includes(job.state) || job.state === "ended") return;
     const now = Date.now();
-    if (now < job.leaseUntil) return;
+    if (now < job.leaseUntil) {
+      await ctx.scheduler.runAfter(job.leaseUntil - now + 1000, internal.jobs.watchdog, { attemptId: args.attemptId });
+      return;
+    }
     const check = await ctx.db.get("checks", job.check);
     if (!check) return;
     if (["cancelled", "withdrawn", "refused", "failed", "noAnswer", "expired", "complete", "partial", "indexing"].includes(check.stage)) {

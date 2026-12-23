@@ -405,8 +405,10 @@ export const authorize = mutation({
       .query("checks")
       .withIndex("by_branch_created", (q: any) => q.eq("branch", check.branch).gte("createdAt", dayAgo))
       .collect();
-    for (const bc of branchChecks) {
-      if (bc.approvedAt && bc.approvedAt >= dayAgo) throw new Error("limit");
+    if (!rehearsalBranch) {
+      for (const bc of branchChecks) {
+        if (bc.approvedAt && bc.approvedAt >= dayAgo) throw new Error("limit");
+      }
     }
     const homeChecks = await ctx.db
       .query("checks")
