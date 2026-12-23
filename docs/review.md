@@ -43,3 +43,10 @@ Config: `playwright.config.ts`, `PUBLIC_APP_URL` fallback `https://ask-the-kitch
 - Guest planner budget now reserves the last 10 shared menu units for live testing (`convex/budget.ts`, `tests/proof.test.ts`).
 - Automated checks after changes: **64 Vitest tests**, **11/11 Playwright** against production, `pnpm build` pass.
 - Still open after Wave 3 code pass: real venue validation/public release (P0, founder permissions), Sentry live receipt (P1.3, no DSN/receipt), second rehearsal + external feedback (P1.4, human availability). Sentry/wave 3 recheck not claimed as closed.
+
+
+## Sentry live receipt (Wave 3, 2026-12-23)
+
+- Frontend: Vite dev server loaded the real `src/monitor.ts` with the configured DSN; `reportError("benign_frontend_probe", { stage: "wave3_recheck", operation: "sentry_receipt", durationMs: 12 })` sent an envelope that Sentry accepted with HTTP 200 and event id `c1736d64cdc349d4ae7e3c077f50a1c4` (`PYTHON-FASTAPI-8`, javascript). Event inspection showed tags only `build, error_code, interface_type, level, operation, stage`, entries only `exception`, no request/user/breadcrumbs/stack.
+- Worker: the real `worker/server.py` initializer and `sanitize_sentry_event` sent a benign probe accepted as `PYTHON-FASTAPI-7` (python), event id `daa257da4c2e45a6aa02ebf9b39f6f8e`; tags only allowlisted plus Sentry-added `interface_type`/`level`, exception value `error_code=benign_worker_probe`.
+- Vercel env `VITE_SENTRY_DSN` added for production/preview/development as config (public browser DSN by design); Fly `SENTRY_DSN` secret imported without printing. Worker SDK v3 init fixed (unsupported `send_default_pii`; sanitizer preserves event_id/timestamp).

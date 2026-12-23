@@ -61,6 +61,12 @@ def sanitize_sentry_event(event: dict[str, Any], hint: Any = None) -> dict[str, 
         "tags": tags,
         "extra": extra,
     }
+    event_id = _short(event.get("event_id"), 64)
+    if event_id:
+        clean["event_id"] = event_id
+    timestamp = event.get("timestamp")
+    if isinstance(timestamp, (int, float)) or (isinstance(timestamp, str) and len(timestamp) <= 40):
+        clean["timestamp"] = timestamp
     exception = event.get("exception") if isinstance(event.get("exception"), dict) else None
     if exception and isinstance(exception.get("values"), list) and exception["values"]:
         first = exception["values"][0] if isinstance(exception["values"][0], dict) else {}
@@ -83,8 +89,10 @@ def _init_sentry() -> None:
         sentry_sdk.init(
             dsn=dsn,
             traces_sample_rate=0,
-            send_default_pii=False,
             before_send=sanitize_sentry_event,
+            before_breadcrumb=lambda *_args, **_kwargs: None,
+            max_breadcrumbs=0,
+            max_request_body_size="never",
             default_integrations=False,
         )
     except Exception:

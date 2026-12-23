@@ -67,7 +67,7 @@ The one SVG that answers **when the phone starts sending audio and who can read 
 | **Mastra** | Structured menu extraction and evidence alignment agents | `convex/model.ts:2,80-124,136-170`; `convex/menus.ts:128-170`; `convex/evidence.ts` scheduling |
 | **AssemblyAI** | Real-time STT and script TTS in the consented call | `worker/transport.py:231,480-481`, `worker/interview.py` |
 | **Photon** | Voice number/SIP trunk configured in LiveKit Cloud; **no Photon SDK call in the repo** | `worker/transport.py:152,214` via `LIVEKIT_SIP_TRUNK_ID`; not counted as a code integration |
-| **Sentry** | Error capture with allowlist-only sanitizer | `src/monitor.ts:24-93`, `worker/server.py:37-108`, `tests/privacy.test.ts`, `worker/tests/test_privacy.py`; **external event receipt pending** (no frontend DSN configured, worker receipt unconfirmed) — not claimed as verified partner evidence |
+| **Sentry** | Error capture with allowlist-only sanitizer, live frontend + worker receipt verified | `src/monitor.ts:24-93`, `worker/server.py:37-108`, `tests/privacy.test.ts`, `worker/tests/test_privacy.py`; benign probes accepted by Sentry: frontend event `c1736d64cdc349d4ae7e3c077f50a1c4` (`PYTHON-FASTAPI-8`, javascript) and worker event `daa257da4c2e45a6aa02ebf9b39f6f8e` (`PYTHON-FASTAPI-7`, python), allowlisted fields only |
 | **Juice** (design tool, not a Build Break partner) | Design direction for the core review screen, extended across screens | Generation `gen_a-o8g9XIqgyFlSSWP61OfXLm` (2026-12-23), see `hackathon.md`; fonts are self-hosted Tinos/Arimo |
 | **Twilio** (validation only) | Forwards consenting rehearsal calls to the founder's phone; not a product dependency | `worker/server.py` `/twiml/forward` (gated by `TWIML_FORWARD_KEY`), not listed in Partner stack |
 
@@ -118,7 +118,7 @@ Environment names only are listed in [.env.example](.env.example): browser (`VIT
 - Owner-only: approve/monitor calls, audio playback, quote review, pass issue/revoke. Editors never receive audio, unreviewed turns or call controls. Camera/menu/photo inputs stay private; audio is served only through a WorkOS-JWT-checked owner route, never as a public storage URL.
 - Pass tokens: 32 random bytes, SHA-256 hash persisted, raw token returned once, fragment stripped with `history.replaceState`, cleared offline/popstate/back-forward/expiry/revocation, no telemetry on `/p`.
 - Worker endpoints require HMAC-signed requests with nonce replay protection and a single global call slot; provider calls reserve budgets atomically before use; guest planner is capped and exact-URL only.
-- Sentry events pass a strict allowlist sanitizer; canary tests in both TS and Python prove no transcript/URL/request/user/stack text survives. The validation-only bridge now fails closed without a per-deployment key.
+- Sentry events pass a strict allowlist sanitizer; canary tests in both TS and Python prove no transcript/URL/request/user/stack text survives. A benign frontend and worker probe were each accepted by Sentry with only allowlisted tags/exception code (event IDs in the partner evidence table). The validation-only bridge now fails closed without a per-deployment key.
 - Details, findings fixed, open items and incident steps: [docs/security.md](docs/security.md).
 
 ## Provenance and AI disclosure
@@ -132,7 +132,6 @@ Environment names only are listed in [.env.example](.env.example): browser (`VIT
 
 - **No real-restaurant validation**; T14 remains blocked on signed venue authorizations, verified slots/line, vendor retention clearance and any required review. This is the main gap and is not masked by the rehearsal.
 - **No published proof** yet; `/proof` deliberately shows the empty state and guest planner only. Publication requires a real, non-rehearsal, reviewed complete check with table-share permission and a founder release (`docs/proof.md`).
-- **Sentry live receipt** is unproven (no frontend DSN configured; worker DSN receipt unconfirmed); sanitizer tests pass locally.
 - **AuthKit `devMode`** first-party refresh-token storage is a pilot trade-off for reliable sessions; review cookie settings before wider launch.
 - Physical iOS/Android browsers, pinch zoom, qualified legal/privacy review and a third-party accessibility audit were not done; see [docs/review.md](docs/review.md).
 - Next: secure real venues & clearances → run five authorized checks → collect diner/mentor feedback and reconcile spend → publish one released real proof → production auth/telemetry hardening.

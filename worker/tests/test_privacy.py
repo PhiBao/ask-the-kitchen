@@ -24,6 +24,8 @@ def test_sentry_event_keeps_only_allowlisted_fields_and_strips_canary():
         "tags": {"error_code": "run_call_failed", "stage": "call", "build": "abc", "transcript": CANARY, "phone": CANARY},
         "extra": {"error_code": "run_call_failed", "stage": "call", "duration_ms": 123.9, "transcript": CANARY, "url": CANARY},
         "exception": {"values": [{"type": "RuntimeError", "value": CANARY, "stacktrace": {"frames": [{"vars": {"secret": CANARY}}]}}]},
+        "event_id": "abc123",
+        "timestamp": "2026-12-23T07:50:00Z",
     }
     clean = sanitize_sentry_event(event, {"exc_info": (None, None, None)})
     assert clean == {
@@ -32,6 +34,8 @@ def test_sentry_event_keeps_only_allowlisted_fields_and_strips_canary():
         "tags": {"error_code": "run_call_failed", "stage": "call", "build": "abc"},
         "extra": {"error_code": "run_call_failed", "stage": "call", "duration_ms": 123},
         "exception": {"values": [{"type": "RuntimeError", "value": "error_code=run_call_failed"}]},
+        "event_id": "abc123",
+        "timestamp": "2026-12-23T07:50:00Z",
     }
     assert CANARY not in str(clean)
 

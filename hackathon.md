@@ -8,7 +8,7 @@
 - **Frontend:** Vercel
 - **Convex deployment:** https://beaming-puma-807.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, workos, firecrawl, treg, mastra, assemblyai
+- **Partner stack:** convex, workos, firecrawl, treg, mastra, assemblyai, sentry
 - **Design direction:** Juice (`gen_a-o8g9XIqgyFlSSWP61OfXLm`, tryjuice.ai) for the review screen; extended across the app by hand. Juice is a design tool, not a Build Break partner claim.
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, HTTP actions, scheduled functions, file storage, realtime queries
 - **Auth:** WorkOS
@@ -24,7 +24,7 @@
 - **Firecrawl:** registered menu URL scrape (`convex/providers.ts`)
 - **Mastra:** menu extraction and evidence alignment agents with structured output (`convex/model.ts`)
 - **AssemblyAI:** streaming STT and TTS in the consented call interview (`worker/transport.py:231,480-481`, `worker/interview.py`)
-- **Sentry (implemented, live receipt pending):** the React and worker allowlist sanitizers and init live in `src/monitor.ts:24-93` and `worker/server.py:37-108`; canary tests pass (`tests/privacy.test.ts`, `worker/tests/test_privacy.py`). No frontend DSN is configured and no external Sentry event has been confirmed received, so Sentry is not counted as proven partner evidence yet.
+- **Sentry:** the React and worker allowlist sanitizers and init live in `src/monitor.ts:24-93` and `worker/server.py:37-108`; canary tests pass (`tests/privacy.test.ts`, `worker/tests/test_privacy.py`). Live benign probes through those modules were accepted by Sentry: frontend event `c1736d64cdc349d4ae7e3c077f50a1c4` → `PYTHON-FASTAPI-8` (javascript), worker event `daa257da4c2e45a6aa02ebf9b39f6f8e` → `PYTHON-FASTAPI-7` (python); only allowlisted tags/exception code present, no request/user/breadcrumbs/stack.
 - **Configured outside the repo, not claimed yet:** Photon provides the voice number and SIP trunk configured in LiveKit Cloud (`LIVEKIT_SIP_TRUNK_ID`), but no Photon SDK/API call exists in source yet. Sentry capture and the optional Google model fallback are not yet proven in code paths and are not listed in the partner stack.
 
 ## Log
@@ -83,3 +83,7 @@ Added household invite single-use/approval/remove/leave controls with fragment t
 
 ### 2026-12-23 - 6396ae8
 Added paired-slip favicon/PNG fallbacks and neutral metadata; Sentry allowlist monitor + worker sanitizer and canary tests; secured the validation-only `/twiml/forward` bridge behind a per-deployment key after finding it exposed the private number publicly; added Playwright public/mobile/pass/guest-planner/keyboard checks and recorded manual review and unknowns. Real-restaurant validation (T14) remains blocked; all live call evidence so far is the labelled simulated rehearsal.
+
+
+### 2026-12-23 - Sentry integration receipt
+Wired the provided Sentry DSN (local env) to Vercel as `VITE_SENTRY_DSN` (production/preview/development config) and to Fly worker as `SENTRY_DSN`; fixed worker SDK v3 init (unsupported `send_default_pii`, preserved event_id/timestamp). Benign frontend and worker probes were accepted by Sentry and inspected: only allowlisted fields, no request/user/breadcrumbs/stack. Issues `PYTHON-FASTAPI-8` / `PYTHON-FASTAPI-7`; docs/security.md, README and partner map updated. This closes W3-03/P1.3.
