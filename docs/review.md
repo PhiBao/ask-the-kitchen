@@ -33,3 +33,13 @@ Config: `playwright.config.ts`, `PUBLIC_APP_URL` fallback `https://ask-the-kitch
 - Browser pinch/200% page zoom was not separately automated; text scaling and 320px reflow are the proxy checks.
 - Private authenticated phases are not automated in Playwright because specs must not carry credentials or bypass WorkOS; they were inspected manually and are covered by backend tests.
 - Sentry live receipt and a real third-party accessibility audit remain open (see `docs/security.md`).
+
+## Wave 3 recheck (2026-12-23, founder-approved P1/P2 improvements)
+
+- Signed-in `/check/not-a-real-check-id` now renders “This check isn’t available.” with a Start a new check action instead of the global error screen; `checks.get` safely normalizes arbitrary URL ids and returns null for missing/foreign checks (`convex/checks.ts`, covered in `tests/pilot.test.ts`).
+- `/new` restores the current draft state (branch, step, chosen dishes, topics, check id) from tab-scoped session storage within the signed-in user key; a branch selection on `/new?fresh=1` survived a hard reload. Explicit Start a new check / Use for a new check links use `?fresh=1`, which clears the saved draft and removes the query parameter.
+- `Pass.tsx` now isolates query errors behind a pass-specific boundary that shows the neutral unavailable screen with **Try again** while retaining the token only in memory; offline, popstate, pageshow and expiry paths remain.
+- Pass handoff panel expires on a client timer at `endedAt + 2h` instead of relying only on the initial query result.
+- Guest planner budget now reserves the last 10 shared menu units for live testing (`convex/budget.ts`, `tests/proof.test.ts`).
+- Automated checks after changes: **64 Vitest tests**, **11/11 Playwright** against production, `pnpm build` pass.
+- Still open after Wave 3 code pass: real venue validation/public release (P0, founder permissions), Sentry live receipt (P1.3, no DSN/receipt), second rehearsal + external feedback (P1.4, human availability). Sentry/wave 3 recheck not claimed as closed.

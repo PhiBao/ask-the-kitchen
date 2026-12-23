@@ -83,6 +83,7 @@ export function CheckPage() {
   const [copyFailed, setCopyFailed] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [shareNote, setShareNote] = useState("");
+  const [passExpired, setPassExpired] = useState(false);
   const linkInput = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -90,6 +91,18 @@ export function CheckPage() {
     const t = window.setTimeout(() => setExpired(Date.now() > check.expiresAt), Math.max(0, check.expiresAt - Date.now()) + 50);
     return () => window.clearTimeout(t);
   }, [check]);
+
+  useEffect(() => {
+    const expiresAt = (passPreview as any)?.expiresAt as number | null | undefined;
+    if (!expiresAt) return;
+    const ms = expiresAt - Date.now();
+    if (ms <= 0) {
+      setPassExpired(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setPassExpired(true), Math.min(ms + 20, 2_147_000_000));
+    return () => window.clearTimeout(timer);
+  }, [passPreview]);
 
   useEffect(() => {
     if (!previewOpen) return;
@@ -299,6 +312,16 @@ export function CheckPage() {
       );
     }
     if (!passPreview) return null;
+    if (passExpired) {
+      return (
+        <section className="pass-card" aria-labelledby="pass-heading">
+          <div className="pass-share">
+            <h2 id="pass-heading" className="pass-title">Called-Ahead Pass</h2>
+            <p className="hint">The two-hour pass window after the call ended has passed. A new call is required to create a fresh pass.</p>
+          </div>
+        </section>
+      );
+    }
     const ready = !!passPreview.ready;
     const hasActiveLink = !!passPreview.hasActiveLink;
     return (

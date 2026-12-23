@@ -247,7 +247,7 @@ export const previewGuest = internalAction({
       return { ok: false, code: "limit" };
     }
     try {
-      await ctx.runMutation(internal.budget.reserve, { kind: "menus", cents: 2, units: 1 });
+      await ctx.runMutation(internal.budget.reserve, { kind: "menus", cents: 2, units: 1, guest: true });
     } catch {
       return { ok: false, code: "limit" };
     }

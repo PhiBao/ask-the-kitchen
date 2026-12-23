@@ -268,7 +268,7 @@ export function HouseholdPage() {
       <header className="page-head">
         <p className="eyebrow">Household</p>
         <h1 className="page-title">Saved profiles and checks</h1>
-        <p className="lead">You are the {household.role} of this household. <Link className="btn-link" to="/new">Start a new check</Link>.</p>
+        <p className="lead">You are the {household.role} of this household. <Link className="btn-link" to="/new?fresh=1">Start a new check</Link>.</p>
         {inviteState === "invalid" ? <p className="error" role="alert">{inviteError}</p> : null}
         {inviteState === "joined" ? <p className="notice">You are already part of this household.</p> : null}
         {note ? <p className="notice" role="status">{note}</p> : null}
@@ -279,7 +279,7 @@ export function HouseholdPage() {
           <section className="panel" aria-labelledby="saved-profiles">
             <h2 id="saved-profiles" className="section-title" style={{ color: "var(--ink)", marginBottom: 8 }}>Saved profiles</h2>
             {household.sets.length === 0 ? (
-              <p className="hint">No profiles saved. You can still make a one-time check from <Link className="btn-link" to="/new">New check</Link>.</p>
+              <p className="hint">No profiles saved. You can still make a one-time check from <Link className="btn-link" to="/new?fresh=1">New check</Link>.</p>
             ) : (
               <ul className="plain-list">
                 {household.sets.map((s: any) => (
@@ -289,7 +289,7 @@ export function HouseholdPage() {
                       <span className="record-date">Revision {s.revision}</span>
                     </div>
                     <div className="invite-row">
-                      <Link className="btn-link" to="/new" state={{ targets: s.targets }}>Use for a new check</Link>
+                      <Link className="btn-link" to="/new?fresh=1" state={{ targets: s.targets }}>Use for a new check</Link>
                       <button type="button" className="btn-link" onClick={() => setConfirmDeleteSlot(s.slot)}>Delete</button>
                     </div>
                     {confirmDeleteSlot === s.slot ? (

@@ -68,6 +68,9 @@ describe("pilot gates and budgets", () => {
     const { t } = await setup();
     const id = await t.mutation(api.checks.create, { branchSlug: "sweetgreen-georgetown", requestId: "x1" });
     const asOther = t.withIdentity({ subject: "stranger" });
-    await expect(asOther.query(api.checks.get, { id })).rejects.toThrow(/notFound/);
+    expect(await asOther.query(api.checks.get, { id })).toBeNull();
+    // Malformed or unknown ids from the URL return null instead of throwing into the error boundary.
+    expect(await t.query(api.checks.get, { id: "not-a-real-check-id" })).toBeNull();
+    expect(await t.query(api.checks.get, { id: "jh00000000000000000000000000000000" })).toBeNull();
   });
 });

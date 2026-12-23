@@ -94,16 +94,20 @@ export const create = mutation({
 });
 
 export const get = query({
-  args: { id: v.id("checks") },
+  args: { id: v.string() },
   handler: async (ctx, args) => {
-    const check = await ctx.db.get("checks", args.id);
-    if (!check) throw new Error("notFound");
-    const sub = await requireSubject(ctx);
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) return null;
+    // Validate arbitrary URL ids safely so a malformed id renders the unavailable state, not an error boundary.
+    const checkId = ctx.db.normalizeId("checks", args.id);
+    if (!checkId) return null;
+    const check = await ctx.db.get(checkId);
+    if (!check) return null;
     const member = await ctx.db
       .query("members")
-      .withIndex("by_home_sub", (q: any) => q.eq("home", check.home).eq("sub", sub))
+      .withIndex("by_home_sub", (q: any) => q.eq("home", check.home).eq("sub", identity.subject))
       .first();
-    if (!member) throw new Error("notFound");
+    if (!member) return null;
     const branch = await ctx.db.get("branches", check.branch);
     const isOwner = member.role === "owner";
     const turns = isOwner

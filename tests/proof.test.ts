@@ -142,6 +142,22 @@ describe("guest planner limits and exact URL", () => {
     void ids;
   });
 
+  it("reserves the last 10 shared menu units for live testing against guest planning", async () => {
+    const t = convexTest(schema, modules);
+    for (let i = 0; i < 90; i++) {
+      await t.mutation(internal.budget.reserve, { kind: "menus", cents: 1, units: 1 });
+    }
+    // Guest planning stops at 90; operator menu reads still use the final 10.
+    await expect(t.mutation(internal.budget.reserve, { kind: "menus", cents: 2, units: 1, guest: true })).rejects.toThrow(/limit/);
+    for (let i = 0; i < 10; i++) {
+      await expect(t.mutation(internal.budget.reserve, { kind: "menus", cents: 2, units: 1 })).resolves.toMatchObject({ ok: true });
+    }
+    await expect(t.mutation(internal.budget.reserve, { kind: "menus", cents: 2, units: 1 })).rejects.toThrow(/limit/);
+    await expect(t.mutation(internal.budget.reserve, { kind: "menus", cents: 2, units: 1, guest: true })).rejects.toThrow(/limit/);
+    const counters = await t.query(internal.budget.counters, {});
+    expect(counters.menus).toBe(100);
+  });
+
   it("enforces 5 plans per global hour and 8 per IP hash per day even if the global counter is cleared", async () => {
     const t = convexTest(schema, modules);
     for (let i = 0; i < 5; i++) {

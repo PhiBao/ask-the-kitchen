@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Component, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router";
 import { useQuery } from "convex/react";
 import { api } from "../convex/_generated/api";
@@ -145,6 +145,72 @@ function PassUnavailable({ retry, note }: { retry?: () => void; note?: string })
   );
 }
 
+class PassBoundary extends Component<{ children: ReactNode; onRetry: () => void }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    // Deliberately no telemetry on the pass route.
+  }
+  render() {
+    if (this.state.failed) {
+      return <PassUnavailable note="We could not verify this pass. Check the connection and try again." retry={this.props.onRetry} />;
+    }
+    return this.props.children;
+  }
+}
+
+function PassReader({ token, onExpired }: { token: string; onExpired: () => void }) {
+  const pass = useQuery(api.passes.read, { token });
+
+  useEffect(() => {
+    if (!pass?.expiresAt) return;
+    const ms = pass.expiresAt - Date.now();
+    if (ms <= 0) {
+      onExpired();
+      return;
+    }
+    const timer = window.setTimeout(onExpired, Math.min(ms + 20, 2_147_000_000));
+    return () => window.clearTimeout(timer);
+  }, [pass?.expiresAt, onExpired]);
+
+  useEffect(() => {
+    const recheck = () => {
+      if (pass?.expiresAt && Date.now() >= pass.expiresAt) onExpired();
+    };
+    const onVis = () => { if (!document.hidden) recheck(); };
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [pass?.expiresAt, onExpired]);
+
+  if (pass === undefined) {
+    return (
+      <main className="pass-page">
+        <div className="pass-wrap">
+          <div className="pass-paper" role="status" aria-live="polite">
+            <p className="pass-wordmark">Ask the Kitchen</p>
+            <p className="pass-kicker">Called-Ahead Pass · private</p>
+            <p className="pass-heading" style={{ fontSize: 22 }}>Opening pass…</p>
+            <div className="skeleton-line mid" aria-hidden="true" />
+            <div className="skeleton-line" aria-hidden="true" />
+          </div>
+        </div>
+      </main>
+    );
+  }
+  if (pass === null) return <PassUnavailable />;
+  return (
+    <main className="pass-page">
+      <PassView data={pass as PassData} />
+    </main>
+  );
+}
+
 export function PassPage() {
   const params = useParams();
   const [token, setToken] = useState<string | null>(null);
@@ -152,6 +218,7 @@ export function PassPage() {
   const [blocked, setBlocked] = useState(false);
   const [networkBlocked, setNetworkBlocked] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   // The bearer token is taken from the fragment (or a legacy logical path) once,
   // then removed from the address bar before paint and kept only in memory.
@@ -192,38 +259,18 @@ export function PassPage() {
     };
   }, []);
 
-  const active = token && !blocked && !expired ? token : null;
-  const pass = useQuery(api.passes.read, active ? { token: active } : "skip");
-
-  useEffect(() => {
-    if (!pass?.expiresAt || !active) return;
-    const ms = pass.expiresAt - Date.now();
-    if (ms <= 0) {
-      setExpired(true);
-      return;
-    }
-    const timer = window.setTimeout(() => setExpired(true), Math.min(ms + 20, 2_147_000_000));
-    return () => window.clearTimeout(timer);
-  }, [pass?.expiresAt, active]);
-
   useEffect(() => {
     const recheck = () => {
-      if (pass?.expiresAt && Date.now() >= pass.expiresAt) setExpired(true);
       if (!navigator.onLine) {
         setBlocked(true);
         setNetworkBlocked(true);
       }
     };
-    const onVis = () => { if (!document.hidden) recheck(); };
-    window.addEventListener("focus", recheck);
     window.addEventListener("online", recheck);
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      window.removeEventListener("focus", recheck);
-      window.removeEventListener("online", recheck);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [pass?.expiresAt]);
+    return () => window.removeEventListener("online", recheck);
+  }, []);
+
+  const onExpired = () => setExpired(true);
 
   if (!token || blocked || expired) {
     if (networkBlocked) {
@@ -234,32 +281,20 @@ export function PassPage() {
             if (!tokenRef.current) return;
             setBlocked(false);
             setNetworkBlocked(false);
+            setExpired(false);
             setToken(tokenRef.current);
+            setRetryKey((k) => k + 1);
           }}
         />
       );
     }
     return <PassUnavailable />;
   }
-  if (pass === undefined) {
-    return (
-      <main className="pass-page">
-        <div className="pass-wrap">
-          <div className="pass-paper" role="status" aria-live="polite">
-            <p className="pass-wordmark">Ask the Kitchen</p>
-            <p className="pass-kicker">Called-Ahead Pass · private</p>
-            <p className="pass-heading" style={{ fontSize: 22 }}>Opening pass…</p>
-            <div className="skeleton-line mid" aria-hidden="true" />
-            <div className="skeleton-line" aria-hidden="true" />
-          </div>
-        </div>
-      </main>
-    );
-  }
-  if (pass === null) return <PassUnavailable />;
+
+  const active = token;
   return (
-    <main className="pass-page">
-      <PassView data={pass as PassData} />
-    </main>
+    <PassBoundary key={retryKey} onRetry={() => setRetryKey((k) => k + 1)}>
+      <PassReader token={active} onExpired={onExpired} />
+    </PassBoundary>
   );
 }

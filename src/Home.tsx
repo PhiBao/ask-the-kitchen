@@ -35,7 +35,7 @@ export function Home() {
               Read what staff said and what they couldn’t answer.
             </p>
             <div className="actions home-actions">
-              <Link className="btn-primary" to="/new">Start a check</Link>
+              <Link className="btn-primary" to="/new?fresh=1">Start a check</Link>
               <Link className="btn-link" to="/proof">Try a menu without calling</Link>
             </div>
             <p className="home-note">

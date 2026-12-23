@@ -8,6 +8,9 @@ export const LIMITS = {
   pauseCents: 4000,
 } as const;
 
+/** Guest planning may never consume the last 10 menu units reserved for live testing. */
+export const RESERVED_LIVE_MENU_SLOTS = 10;
+
 type BudgetKind = keyof typeof LIMITS;
 
 async function getBudget(ctx: { db: any }, key: string) {
@@ -23,6 +26,7 @@ export const reserve = internalMutation({
     kind: v.union(v.literal("calls"), v.literal("menus")),
     cents: v.number(),
     units: v.number(),
+    guest: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const now = Date.now();
@@ -31,7 +35,10 @@ export const reserve = internalMutation({
     const kindDoc = await getBudget(ctx, args.kind);
     const cents = centsDoc?.reservedCents ?? 0;
     const count = kindDoc?.count ?? 0;
-    if (count + args.units > LIMITS[args.kind]) throw new Error("limit");
+    const ceiling = args.kind === "menus" && args.guest
+      ? LIMITS.menus - RESERVED_LIVE_MENU_SLOTS
+      : LIMITS[args.kind];
+    if (count + args.units > ceiling) throw new Error("limit");
     if (cents + args.cents > LIMITS.pauseCents) throw new Error("limit");
     if (centsDoc) {
       await ctx.db.patch("budgets", centsDoc._id, { reservedCents: cents + args.cents });

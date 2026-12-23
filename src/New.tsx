@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@workos-inc/authkit-react";
@@ -51,6 +51,7 @@ export function NewCheck() {
   const { user, signIn } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const isFresh = new URLSearchParams(location.search).has("fresh");
   const preloadTargets = (location.state as { targets?: unknown } | null)?.targets;
   const branches = useQuery(api.checks.branches);
   const household = useQuery(api.household.mine, user ? {} : "skip");
@@ -81,6 +82,61 @@ export function NewCheck() {
   );
   const [saveAs, setSaveAs] = useState<number | "">("");
   const [savedNote, setSavedNote] = useState("");
+  const restoredRef = useRef(false);
+  const [hydrated, setHydrated] = useState(false);
+
+  const draftKey = user ? `atk_wizard_v1:${user.id}` : null;
+
+  // Restore a private draft within this browser tab after a reload. Never uses a URL or localStorage.
+  useEffect(() => {
+    if (!user || !draftKey || restoredRef.current) return;
+    restoredRef.current = true;
+    if (isFresh) {
+      try { window.sessionStorage.removeItem(draftKey); } catch { /* storage unavailable */ }
+      try { window.history.replaceState(null, "", "/new"); } catch { /* ignore */ }
+      setHydrated(true);
+      return;
+    }
+    try {
+      const raw = window.sessionStorage.getItem(draftKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as any;
+        if (saved && typeof saved === "object") {
+          if (Number.isInteger(saved.step) && saved.step >= 1 && saved.step <= 4) setStep(saved.step);
+          if (typeof saved.checkId === "string" && saved.checkId) setCheckId(saved.checkId as Id<"checks">);
+          if (typeof saved.branchSlug === "string") setBranchSlug(saved.branchSlug);
+          if (Array.isArray(saved.chosen)) setChosen(saved.chosen.filter((x: any) => typeof x === "number"));
+          if (Array.isArray(saved.confirmed)) setConfirmed(saved.confirmed.filter((x: any) => typeof x === "number"));
+          if (Array.isArray(saved.targets)) {
+            setTargets(saved.targets.filter((t: any) => TARGETS.includes(t as Target)).slice(0, 3) as Target[]);
+          }
+          if (saved.sourceKind === "url" || saved.sourceKind === "photo") setSourceKind(saved.sourceKind);
+        }
+      }
+    } catch { /* invalid stored state: start clean */ }
+    setHydrated(true);
+  }, [user, draftKey, isFresh]);
+
+  useEffect(() => {
+    if (!user || !draftKey || !hydrated) return;
+    try {
+      window.sessionStorage.setItem(
+        draftKey,
+        JSON.stringify({ step, checkId, branchSlug, sourceKind, chosen, confirmed, targets }),
+      );
+    } catch { /* storage unavailable: component state still works */ }
+  }, [user, draftKey, hydrated, step, checkId, branchSlug, sourceKind, chosen, confirmed, targets]);
+
+  useEffect(() => {
+    if (check === null && checkId) {
+      setCheckId(null);
+      setStep(1);
+      setError("That draft is no longer available. Start a new check.");
+      if (draftKey) {
+        try { window.sessionStorage.removeItem(draftKey); } catch { /* ignore */ }
+      }
+    }
+  }, [check, checkId, draftKey]);
 
   const branch = useMemo(() => branches?.find((b) => b.slug === branchSlug), [branches, branchSlug]);
 
@@ -183,6 +239,9 @@ export function NewCheck() {
         setSavedNote(`Saved as Set ${saveAs}.`);
       }
       void res;
+      if (draftKey) {
+        try { window.sessionStorage.removeItem(draftKey); } catch { /* ignore */ }
+      }
       navigate(`/check/${checkId}`);
     } catch (err) {
       setError(message(err instanceof Error ? err.message.replace(/^.*?:\s*/, "") : undefined));

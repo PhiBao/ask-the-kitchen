@@ -257,7 +257,7 @@ export function ProofPage() {
               {branches === undefined ? (
                 <p className="hint" role="status">Loading registered menus…</p>
               ) : branches.length === 0 ? (
-                <p className="hint">No public menu is registered for guest planning yet. <a className="btn-link" href="/new">Start a private check</a> instead.</p>
+                <p className="hint">No public menu is registered for guest planning yet. <a className="btn-link" href="/new?fresh=1">Start a private check</a> instead.</p>
               ) : (
                 <>
                   <div className="field">
@@ -297,7 +297,7 @@ export function ProofPage() {
                     </button>
                   </div>
                   <p className="hint" style={{ marginTop: 12 }}>
-                    Guest planning is rate-limited (5 plans per hour globally). For a call with a participating branch, <a className="btn-link" href="/new">make a private check</a>.
+                    Guest planning is rate-limited (5 plans per hour globally). For a call with a participating branch, <a className="btn-link" href="/new?fresh=1">make a private check</a>.
                   </p>
                 </>
               )}
