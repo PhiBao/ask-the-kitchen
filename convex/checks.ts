@@ -2,6 +2,10 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { homeForSubject, requireMembership, requireSubject } from "./access";
+import { internal } from "./_generated/api";
+import { env } from "./_generated/server";
+import { sha256Hex } from "./signature";
+import { businessWindowOpen } from "./jobs";
 import { buildQuestions, sanitizeLabel, type MenuItem } from "../shared/questions";
 import { TERMINAL_STAGES } from "../shared/domain";
 
@@ -304,11 +308,132 @@ export const cancel = mutation({
     if ((TERMINAL_STAGES as readonly string[]).includes(check.stage)) {
       return { ok: true as const };
     }
+    const now = Date.now();
     await ctx.db.patch("checks", check._id, {
       stage: "cancelled",
-      updatedAt: Date.now(),
+      stopCode: "cancelled",
+      endedAt: now,
+      updatedAt: now,
     });
+    const jobs = await ctx.db
+      .query("jobs")
+      .withIndex("by_check", (q: any) => q.eq("check", check._id))
+      .collect();
+    for (const j of jobs) {
+      if (!["complete", "partial", "refused", "withdrawn", "cancelled", "failed", "noAnswer", "expired"].includes(j.state)) {
+        await ctx.db.patch("jobs", j._id, { state: "cancelled" });
+      }
+    }
+    const passes = await ctx.db
+      .query("passes")
+      .withIndex("by_check", (q: any) => q.eq("check", check._id))
+      .collect();
+    for (const p of passes) {
+      if (p.revokedAt === undefined) await ctx.db.patch("passes", p._id, { revokedAt: now });
+    }
     return { ok: true as const };
+  },
+});
+
+export const authorize = mutation({
+  args: {
+    id: v.id("checks"),
+    revision: v.number(),
+    grant: v.id("grants"),
+    requestId: v.string(),
+    sharingConsent: v.boolean(),
+  },
+  handler: async (ctx, args) => {
+    const sub = await requireSubject(ctx);
+    const check = await ctx.db.get("checks", args.id);
+    if (!check) throw new Error("notFound");
+    const member = await ctx.db
+      .query("members")
+      .withIndex("by_home_sub", (q: any) => q.eq("home", check.home).eq("sub", sub))
+      .first();
+    if (!member || member.role !== "owner") throw new Error("forbidden");
+    const home = await ctx.db.get("homes", check.home);
+    const operator = (env as any).PILOT_OPERATOR_SUB as string | undefined;
+    if (!home || home.ownerSub !== sub) throw new Error("forbidden");
+    if ((env as any).PILOT_ENABLED !== "true" || !operator || operator !== sub) throw new Error("forbidden");
+    if (!args.sharingConsent) throw new Error("consentRequired");
+    if (check.revision !== args.revision) throw new Error("stale");
+
+    const scope = `authorize:${check._id}`;
+    const prior = await ctx.db
+      .query("operations")
+      .withIndex("by_scope_request", (q: any) => q.eq("scope", scope).eq("requestId", args.requestId))
+      .first();
+    if (prior?.resultId) return prior.resultId;
+
+    if (check.stage !== "review" || check.questions.length < 1) throw new Error("invalid");
+    if (check.branchMatchStatus !== "matched" || !check.branchMatchedAt) throw new Error("invalid");
+    if (Date.now() - check.branchMatchedAt > 15 * 60 * 1000) throw new Error("invalid");
+
+    const permit = await ctx.db
+      .query("permits")
+      .withIndex("by_home_grant", (q: any) => q.eq("home", check.home).eq("grant", args.grant))
+      .first();
+    if (!permit || permit.operatorSub !== sub || permit.expiresAt <= Date.now()) throw new Error("forbidden");
+    const grant = await ctx.db.get("grants", args.grant);
+    if (!grant || grant.revokedAt !== undefined || grant.consumedAt !== undefined) throw new Error("invalid");
+    if (grant.branch !== check.branch) throw new Error("invalid");
+    const branch = await ctx.db.get("branches", check.branch);
+    if (!branch) throw new Error("notFound");
+
+    const now = Date.now();
+    if (now < grant.slotStart || now > grant.slotEnd - 3 * 60 * 1000) throw new Error("closed");
+    if (!businessWindowOpen(branch, now)) throw new Error("closed");
+
+    const numberHash = await sha256Hex(grant.privateE164);
+    const suppressed = await ctx.db
+      .query("suppressions")
+      .withIndex("by_numberHash", (q: any) => q.eq("numberHash", numberHash))
+      .first();
+    if (suppressed) throw new Error("invalid");
+
+    const dayAgo = now - 24 * 60 * 60 * 1000;
+    const branchChecks = await ctx.db
+      .query("checks")
+      .withIndex("by_branch_created", (q: any) => q.eq("branch", check.branch).gte("createdAt", dayAgo))
+      .collect();
+    for (const bc of branchChecks) {
+      if (bc.approvedAt && bc.approvedAt >= dayAgo) throw new Error("limit");
+    }
+    const homeChecks = await ctx.db
+      .query("checks")
+      .withIndex("by_home_created", (q: any) => q.eq("home", check.home).gte("createdAt", dayAgo))
+      .collect();
+    const todayAttempts = homeChecks.filter((c) => c.approvedAt && c.approvedAt >= dayAgo).length;
+    if (todayAttempts >= 5) throw new Error("limit");
+
+    const attemptId = crypto.randomUUID();
+    await ctx.db.insert("jobs", {
+      check: check._id,
+      attemptId,
+      revision: check.revision,
+      state: "scheduled",
+      leaseUntil: now + 200_000,
+      lastSeq: 0,
+    });
+    await ctx.db.patch("checks", check._id, {
+      stage: "scheduled",
+      grant: args.grant,
+      sharingConsent: true,
+      approvedAt: now,
+      endedAt: undefined,
+      stopCode: undefined,
+      updatedAt: now,
+    });
+    await ctx.db.insert("operations", {
+      scope,
+      requestId: args.requestId,
+      resultId: attemptId,
+      stage: "scheduled",
+    });
+    await ctx.scheduler.runAfter(0, internal.dispatch.sendCall, { attemptId });
+    await ctx.scheduler.runAfter(200_000, internal.jobs.watchdog, { attemptId });
+    return attemptId;
   },
 });
 

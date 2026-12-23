@@ -30,8 +30,11 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly APP_ORIGIN: string | undefined;
   readonly PILOT_ENABLED: string | undefined;
   readonly PILOT_OPERATOR_SUB: string | undefined;
+  readonly WORKER_SHARED_SECRET: string | undefined;
+  readonly WORKER_URL: string | undefined;
   readonly WORKOS_CLIENT_ID: string;
 };
 
