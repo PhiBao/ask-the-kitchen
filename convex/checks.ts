@@ -124,6 +124,7 @@ export const get = query({
       }));
     return {
       id: check._id,
+      homeId: check.home,
       branchSlug: branch?.slug ?? "",
       branchName: branch?.name ?? "",
       branchAddress: branch?.address ?? "",
@@ -143,6 +144,7 @@ export const get = query({
       endedAt: check.endedAt ?? null,
       expiresAt: check.expiresAt,
       createdAt: check.createdAt,
+      updatedAt: check.updatedAt,
       hasAudio: !!check.audioId,
       isOwner,
       turns: turns.map((t) => ({
@@ -176,6 +178,7 @@ export const list = query({
         id: c._id,
         stage: c.stage,
         createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
         branchName: branch?.name ?? "",
         chosen: c.chosen,
         targets: c.targets,
@@ -474,3 +477,11 @@ export const deleteCheck = mutation({
 export async function loadCheck(ctx: any, id: Id<"checks">) {
   return ctx.db.get("checks", id);
 }
+
+export const generatePhotoUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    await requireSubject(ctx);
+    return await ctx.storage.generateUploadUrl();
+  },
+});

@@ -8,16 +8,24 @@
 - **Frontend:** Vercel
 - **Convex deployment:** https://beaming-puma-807.convex.cloud
 - **Components:** none
-- **Partner stack:** convex
-- **Convex features:** query
-- **Auth:** none
-- **AI models:** none
+- **Partner stack:** convex, workos, firecrawl, treg, mastra, assemblyai, photon, sentry
+- **Convex features:** schema, indexes, queries, mutations, actions, internal functions, HTTP actions, scheduled functions, file storage, realtime queries
+- **Auth:** WorkOS
+- **AI models:** Token Factory `nvidia/Nemotron-3.5-Super-VL` via Mastra (OpenAI-compatible); optional `gemini-3.5-flash-lite` path if a Google key is configured
 - **Started:** 2026-12-23T03:40:00Z
-- **Last updated:** 2026-12-23T03:41:09Z
+- **Last updated:** 2026-12-23T04:31:00Z
 
 ## Partner evidence
 
-- **Convex:** health query proves the realtime backend is live (`convex/health.ts`)
+- **Convex:** schema and indexes (`convex/schema.ts`), auth-scoped queries/mutations (`convex/household.ts`, `convex/checks.ts`), public actions (`convex/menus.ts`), internal scheduled dispatch (`convex/dispatch.ts`, `convex/jobs.ts`), HTTP worker endpoints and protected media (`convex/http.ts`), file storage (`convex/menus.ts`, `convex/jobs.ts`), realtime UI queries (`src/New.tsx`, `src/Check.tsx`)
+- **WorkOS:** AuthKit sign-in, Convex auth config, household membership (`convex/auth.config.ts`, `convex/convex.config.ts`, `src/main.tsx`, `convex/household.ts`, `convex/http.ts` JWT verification for media)
+- **Treg:** branch identity lookup before menu reading (`convex/providers.ts`, `convex/model.ts`)
+- **Firecrawl:** registered menu URL scrape (`convex/providers.ts`)
+- **Mastra:** menu extraction and evidence alignment agents with structured output (`convex/model.ts`)
+- **AssemblyAI:** streaming STT and TTS in the consented call interview (`worker/transport.py`, `worker/interview.py`)
+- **Photon:** outbound voice number + SIP trunk configured in the LiveKit SIP trunk used by the worker (`worker/transport.py` places calls via `LIVEKIT_SIP_TRUNK_ID`; no Photon SDK call in source)
+- **Sentry:** worker/server import placeholder only so far; frontend capture lands in T20
+- **Google AI (`@ai-sdk/google`):** optional fallback model path in `convex/model.ts`; not active without a Google key
 
 ## Log
 
@@ -27,5 +35,35 @@ No Ask the Kitchen work existed before Build Break. The same founder built Choru
 ### 2026-12-23 - faa6e3c
 Started a new Week 2 repository for Ask the Kitchen with environment names only and a redacted build-log placeholder.
 
+### 2026-12-23 - e1655b8
+Deployed a Vite/React shell to Vercel with a Convex health query on a new production deployment.
+
+### 2026-12-23 - f0cc1ca
+Added the consent-first SIP transport module with keypad consent gate tests (no inbound audio before keypad 1; key 9 decline; timeout).
+
+### 2026-12-23 - 6f3174e
+Defined the shared domain (topics, stages, question compiler) and the full Convex schema with indexes.
+
+### 2026-12-23 - d733ba2
+Bound WorkOS AuthKit identity to households, with membership, invites, saved topic sets and consent-gated creation.
+
+### 2026-12-23 - d93d683
+Added pilot gating, budgets, branches and check lifecycle (create, menu, select, cancel, delete) with tests.
+
+### 2026-12-23 - 32cbfb1
+Implemented real menu reading with Treg branch lookup, Firecrawl URL scrape and Mastra structured extraction via Token Factory (Gemini optional fallback); verified against a real public menu.
+
+### 2026-12-23 - cac6046
+Built the bounded in-memory phone interview state machine and tests (overlap invalidates answers, withdrawal wipes data, watchdog, disconnect).
+
+### 2026-12-23 - 4314aaf
+Authenticated worker control server: HMAC request signing, nonce replay guard, single-call gate, Fly Dockerfile and app; health live on Fly with scale-to-zero.
+
+### 2026-12-23 - 3122eff
+Dispatch at most once: authorize/cancel, worker claim, ordered events, audio upload, status polling and watchdog.
+
+### 2026-12-23 - b1d3878
+Anchored staff words: alignment action, exact-quote validation, owner review (candidate → staffSaid), protected media handler verifying WorkOS JWTs.
+
 ### 2026-12-23 - working tree
-Deployed a Vite/React shell to Vercel with a Convex health query on a new production deployment; the shell is live but has no menu, calling or evidence features yet.
+Working browser flow: four-step new-check wizard (branch, photo or registered URL menu, dishes, topics), check page with plan approval, live turns, owner audio review and unresolved-first evidence rendering. No restaurant has been called yet; pilot calling stays blocked until founder grants and a verified test line exist.

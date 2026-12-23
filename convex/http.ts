@@ -178,7 +178,7 @@ async function verifyWorkosJwt(token: string, clientId: string): Promise<string 
     const valid = await crypto.subtle.verify(
       "RSASSA-PKCS1-v1_5",
       key,
-      b64urlToBytes(parts[2]!),
+      b64urlToBytes(parts[2]!) as unknown as BufferSource,
       new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
     );
     if (!valid) return null;

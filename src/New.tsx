@@ -1,0 +1,390 @@
+import { useMemo, useRef, useState } from "react";
+import { useAction, useMutation, useQuery } from "convex/react";
+import { Link, useNavigate } from "react-router";
+import { useAuth } from "@workos-inc/authkit-react";
+import { api } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
+import { TARGETS, TARGET_LABELS, type Target } from "../shared/domain";
+import { CheckRow, Field, Sheet } from "./Sheet";
+
+const ERROR_TEXT: Record<string, string> = {
+  forbidden: "You need to be signed in and belong to this household.",
+  stale: "This check changed in another tab. Reload and try again.",
+  limit: "The pilot's call or menu limit has been reached. Try again later.",
+  invalid: "That step isn't valid for this check right now.",
+  branchMismatch: "We could not match this restaurant to the branch record, so no questions were generated. Try another branch or retake the menu.",
+  lookupUnavailable: "The restaurant lookup is unavailable right now. Try again in a moment.",
+  scrapeUnavailable: "We could not fetch that menu URL. Try a photo of the menu instead.",
+  menuUnreadable: "That menu could not be read. Retake a clearer, complete photo.",
+  modelUnavailable: "The menu reader is unavailable right now. Try again in a moment.",
+  invalidImage: "That image isn't a supported JPEG or PNG under 3 MB after resizing.",
+  unavailable: "Service temporarily unavailable. Try again.",
+  notFound: "Not found.",
+};
+
+function message(code: string | undefined): string {
+  return (code && ERROR_TEXT[code]) || "Something went wrong. Try again.";
+}
+
+async function normalizePhoto(file: File): Promise<Blob> {
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type)) throw new Error("invalidImage");
+  const bitmap = await createImageBitmap(file);
+  const maxSide = 2048;
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const w = Math.round(bitmap.width * scale);
+  const h = Math.round(bitmap.height * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("invalidImage");
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
+  if (!blob || blob.size > 3 * 1024 * 1024) throw new Error("invalidImage");
+  return blob;
+}
+
+const TOP_NINE = TARGETS.filter((t) => t !== "gluten");
+
+export function NewCheck() {
+  const { user, signIn } = useAuth();
+  const navigate = useNavigate();
+  const branches = useQuery(api.checks.branches);
+  const household = useQuery(api.household.mine, user ? {} : "skip");
+  const createCheck = useMutation(api.checks.create);
+  const attachPhoto = useMutation(api.checks.attachPhoto);
+  const setUrlSource = useMutation(api.checks.setUrlSource);
+  const select = useMutation(api.checks.select);
+  const uploadUrl = useMutation(api.checks.generatePhotoUploadUrl);
+  const analyze = useAction(api.menus.analyze);
+  const saveSet = useMutation(api.household.saveSet);
+
+  const requestId = useRef<string>(crypto.randomUUID());
+  const [step, setStep] = useState(1);
+  const [branchSlug, setBranchSlug] = useState("");
+  const [checkId, setCheckId] = useState<Id<"checks"> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const check = useQuery(api.checks.get, checkId ? { id: checkId } : "skip");
+  const [sourceKind, setSourceKind] = useState<"photo" | "url">("photo");
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [readState, setReadState] = useState<"idle" | "reading" | "done">("idle");
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [confirmed, setConfirmed] = useState<number[]>([]);
+  const [targets, setTargets] = useState<Target[]>([]);
+  const [saveAs, setSaveAs] = useState<number | "">("");
+  const [savedNote, setSavedNote] = useState("");
+
+  const branch = useMemo(() => branches?.find((b) => b.slug === branchSlug), [branches, branchSlug]);
+
+  async function begin(nextSlug: string) {
+    setBusy(true);
+    setError("");
+    try {
+      if (checkId) {
+        setBranchSlug(nextSlug);
+        setStep(2);
+        return;
+      }
+      const id = await createCheck({ branchSlug: nextSlug, requestId: requestId.current });
+      setCheckId(id);
+      setBranchSlug(nextSlug);
+      setStep(2);
+    } catch (err) {
+      setError(message(err instanceof Error ? err.message.replace(/^.*?:\s*/, "") : undefined));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function runAnalyze(currentRevision: number) {
+    setReadState("reading");
+    setError("");
+    try {
+      const res = await analyze({ id: checkId!, revision: currentRevision });
+      if (!res.ok) {
+        setReadState("idle");
+        setError(message(res.code));
+        return;
+      }
+      setReadState("done");
+    } catch {
+      setReadState("idle");
+      setError(message("unavailable"));
+    }
+  }
+
+  async function onPhoto(file: File | null) {
+    if (!file || !check || !checkId) return;
+    setError("");
+    setReadState("reading");
+    try {
+      const blob = await normalizePhoto(file);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(URL.createObjectURL(blob));
+      const url = await uploadUrl({});
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+      if (!res.ok) throw new Error("unavailable");
+      const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
+      const attached = await attachPhoto({ id: checkId, revision: check.revision, photoId: storageId });
+      setChosen([]);
+      setConfirmed([]);
+      await runAnalyze(attached.revision);
+    } catch (err) {
+      setReadState("idle");
+      const code = err instanceof Error ? err.message : "invalidImage";
+      setError(message(code === "invalidImage" ? "invalidImage" : "unavailable"));
+    }
+  }
+
+  async function onUrlSource() {
+    if (!check || !checkId) return;
+    setError("");
+    setBusy(true);
+    try {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        setPreviewUrl(null);
+      }
+      const res = await setUrlSource({ id: checkId, revision: check.revision });
+      setChosen([]);
+      setConfirmed([]);
+      setReadState("reading");
+      await runAnalyze(res.revision);
+    } catch (err) {
+      setReadState("idle");
+      setError(message(err instanceof Error ? err.message.replace(/^.*?:\s*/, "") : undefined));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const menu = check?.menu ?? [];
+  const canStep3 = menu.length > 0 && readState !== "reading";
+  const chosenReady =
+    chosen.length >= 1 && chosen.length <= 3 && chosen.every((id) => confirmed.includes(id));
+  const canStep4 = chosenReady;
+
+  async function submitPlan() {
+    if (!check || !checkId) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await select({ id: checkId, revision: check.revision, chosen, targets });
+      if (saveAs !== "" && household) {
+        await saveSet({ home: household.homeId, slot: Number(saveAs), targets, sharingConsent: true });
+        setSavedNote(`Saved as Set ${saveAs}.`);
+      }
+      void res;
+      navigate(`/check/${checkId}`);
+    } catch (err) {
+      setError(message(err instanceof Error ? err.message.replace(/^.*?:\s*/, "") : undefined));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const toggleTarget = (t: Target, on: boolean) => {
+    setTargets((xs) => {
+      if (on) {
+        if (xs.includes(t) || xs.length >= 3) return xs;
+        return [...xs, t];
+      }
+      return xs.filter((x) => x !== t);
+    });
+  };
+
+  const disabledReason =
+    step === 3 && chosen.length === 0
+      ? "Choose 1 to 3 dishes to continue."
+      : step === 3 && chosen.length > 3
+        ? "Choose at most 3 dishes."
+        : step === 3 && !chosenReady
+          ? "Tick “Name matches the menu” for each chosen dish."
+          : step === 4 && targets.length === 0
+            ? "Choose 1 to 3 topics to continue."
+            : "";
+
+  return (
+    <div className="page">
+      <p className="eyebrow">New check</p>
+      <h1 className="page-title">Make one question sheet</h1>
+      {!user ? (
+        <p className="notice">
+          You are not signed in. <button type="button" className="btn-link" onClick={() => void signIn()}>Sign in</button> to choose a participating restaurant and keep private drafts.
+        </p>
+      ) : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
+
+      <p className="step">Step {step} of 4</p>
+
+      {step === 1 ? (
+        <Sheet title="Choose a participating restaurant">
+          <h2 className="section-title">Find a participating restaurant</h2>
+          <p className="lead">
+            Pick the exact branch. Only branches listed here can be prepared; calling requires a separate founder-granted time slot and is never automatic.
+          </p>
+          {branches === undefined ? <p role="status">Loading participating locations…</p> : null}
+          {branches && branches.length === 0 ? (
+            <p>No participating location found yet. <Link to="/proof">Try a menu without calling</Link>.</p>
+          ) : null}
+          <ul className="plain-list">
+            {branches?.map((b) => (
+              <li key={b.slug}>
+                <button
+                  type="button"
+                  className={`option-row${branchSlug === b.slug ? " is-selected" : ""}`}
+                  aria-pressed={branchSlug === b.slug}
+                  onClick={() => setBranchSlug(b.slug)}
+                >
+                  <strong>{b.name}</strong>
+                  <span>{b.address}</span>
+                  <span className="hint">
+                    {b.callable ? "Calling slot open now (authorization required)" : "Menu planning only · calling not authorized for this branch"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="actions">
+            <button type="button" className="btn-primary" disabled={!branchSlug || busy || !user} onClick={() => void begin(branchSlug)}>
+              {busy ? "Opening check…" : "Continue"}
+            </button>
+          </div>
+        </Sheet>
+      ) : null}
+
+      {step === 2 ? (
+        <Sheet title="Bring the menu">
+          <h2 className="section-title">Bring the menu for {branch?.name}</h2>
+          <p className="lead">{branch?.address}</p>
+          <Field label="Menu source">
+            <div className="radio-row">
+              <label><input type="radio" name="source" checked={sourceKind === "photo"} onChange={() => setSourceKind("photo")} /> Menu photo</label>
+              <label><input type="radio" name="source" checked={sourceKind === "url"} onChange={() => setSourceKind("url")} disabled={!branch?.hasMenuUrl} /> Menu URL {branch?.hasMenuUrl ? "" : "(none registered)"}</label>
+            </div>
+          </Field>
+          {sourceKind === "photo" ? (
+            <div className="field">
+              <label className="field-label" htmlFor="menu-photo">Choose a menu photo (JPEG, PNG or WebP up to 3 MB after resizing)</label>
+              <input id="menu-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => void onPhoto(e.target.files?.[0] ?? null)} />
+              {previewUrl ? (
+                <figure className="preview">
+                  <img src={previewUrl} alt="Selected menu preview" />
+                  <figcaption className="hint">Preview resized to at most 2048px.</figcaption>
+                </figure>
+              ) : null}
+            </div>
+          ) : (
+            <div className="field">
+              <p>Registered menu URL: <code>{branch?.menuUrl ?? "none"}</code></p>
+              <button type="button" className="btn-primary" disabled={busy || readState === "reading"} onClick={() => void onUrlSource()}>
+                {readState === "reading" ? "Fetching and reading…" : "Fetch and read the menu"}
+              </button>
+            </div>
+          )}
+          {readState === "reading" ? <p role="status">Reading the menu…</p> : null}
+          {menu.length > 0 ? (
+            <p className="notice">Read {menu.length} dishes. <button type="button" className="btn-primary" onClick={() => setStep(3)}>Continue to dishes</button></p>
+          ) : null}
+          <div className="actions">
+            <button type="button" className="btn-link" onClick={() => setStep(1)}>Back</button>
+            <button type="button" className="btn-primary" disabled={!canStep3} onClick={() => setStep(3)}>Continue</button>
+          </div>
+          {!canStep3 ? <p className="hint">Continue becomes available after a menu is read.</p> : null}
+        </Sheet>
+      ) : null}
+
+      {step === 3 && check ? (
+        <Sheet title="Which dishes should we ask about?">
+          <h2 className="section-title">Which dishes should we ask about?</h2>
+          <p className="hint">{chosen.length} of 3 selected. Choose 1 to 3 dishes, and tick “Name matches the menu” for each.</p>
+          <ul className="plain-list">
+            {menu.map((m, idx) => {
+              const isChosen = chosen.includes(m.id);
+              const isConfirmed = confirmed.includes(m.id);
+              return (
+                <li key={m.id} className="dish-row">
+                  <span className="margin-number">{String(idx + 1).padStart(2, "0")}</span>
+                  <div>
+                    <CheckRow
+                      label={m.label}
+                      detail={m.snippet}
+                      checked={isChosen}
+                      disabled={!isChosen && chosen.length >= 3}
+                      onChange={(next) => {
+                        setChosen((xs) => (next ? [...xs, m.id] : xs.filter((x) => x !== m.id)));
+                        if (!next) setConfirmed((xs) => xs.filter((x) => x !== m.id));
+                      }}
+                    />
+                    {isChosen ? (
+                      <CheckRow
+                        label="Name matches the menu"
+                        checked={isConfirmed}
+                        onChange={(next) => setConfirmed((xs) => (next ? [...xs, m.id] : xs.filter((x) => x !== m.id)))}
+                      />
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="actions">
+            <button type="button" className="btn-link" onClick={() => setStep(2)}>Back</button>
+            <button type="button" className="btn-primary" disabled={!canStep4} onClick={() => setStep(4)}>Continue</button>
+          </div>
+          {disabledReason ? <p className="hint">{disabledReason}</p> : null}
+        </Sheet>
+      ) : null}
+
+      {step === 4 && check ? (
+        <Sheet title="What should we ask about?">
+          <h2 className="section-title">What should we ask about?</h2>
+          {household && household.sets.length > 0 ? (
+            <div className="field">
+              <p className="field-label">Saved profiles</p>
+              <ul className="plain-list">
+                {household.sets.map((s) => (
+                  <li key={s.slot}>
+                    <button type="button" className="btn-link" onClick={() => setTargets(s.targets as Target[])}>
+                      Use Set {s.slot}: {s.targets.map((t) => TARGET_LABELS[t as Target]).join(", ")}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <fieldset className="fieldset">
+            <legend className="field-label">Topics (choose 1 to 3)</legend>
+            {TOP_NINE.map((t) => (
+              <CheckRow key={t} label={TARGET_LABELS[t]} checked={targets.includes(t)} disabled={!targets.includes(t) && targets.length >= 3} onChange={(on) => toggleTarget(t, on)} />
+            ))}
+          </fieldset>
+          <fieldset className="fieldset">
+            <legend className="field-label">Additional topic</legend>
+            <CheckRow label={TARGET_LABELS.gluten} detail="Gluten is not the same as wheat and is not substituted automatically." checked={targets.includes("gluten")} disabled={!targets.includes("gluten") && targets.length >= 3} onChange={(on) => toggleTarget("gluten", on)} />
+          </fieldset>
+          <p className="hint">The caller says only the selected topics and dish questions aloud — never a profile label, identity or medical history.</p>
+          {household ? (
+            <div className="field">
+              <label className="field-label" htmlFor="save-as">Optional: save these topics as a household profile</label>
+              <select id="save-as" value={saveAs} onChange={(e) => setSaveAs(e.target.value === "" ? "" : Number(e.target.value))}>
+                <option value="">Do not save</option>
+                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>Set {n}</option>)}
+              </select>
+              {savedNote ? <p className="hint">{savedNote}</p> : null}
+            </div>
+          ) : null}
+          <div className="actions">
+            <button type="button" className="btn-link" onClick={() => setStep(3)}>Back</button>
+            <button type="button" className="btn-primary" disabled={busy || targets.length < 1} onClick={() => void submitPlan()}>
+              {busy ? "Preparing questions…" : "Review questions"}
+            </button>
+          </div>
+          {disabledReason ? <p className="hint">{disabledReason}</p> : null}
+          <p className="hint">This creates a private draft and questions only. Nothing is called until you explicitly approve on the next screen.</p>
+        </Sheet>
+      ) : null}
+    </div>
+  );
+}

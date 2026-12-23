@@ -51,6 +51,7 @@ export const mine = query({
         id: c._id,
         stage: c.stage,
         createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
         branch: c.branch,
       })),
     };

@@ -32,11 +32,12 @@ export type MenuModelInput =
   | { kind: "image"; dataUrl: string }
   | { kind: "text"; text: string };
 
-function resolveModel() {
+function resolveModel(): any {
   const nebiusKey = process.env.TOKENFACTORY_API_KEY;
   if (nebiusKey) {
     return {
-      id: "tokenfactory/nvidia/Nemotron-3.5-Super-VL",
+      providerId: "tokenfactory",
+      modelId: "nvidia/Nemotron-3.5-Super-VL",
       url: process.env.TOKENFACTORY_BASE_URL ?? "https://api.tokenfactory.nebius.com/v1",
       apiKey: nebiusKey,
     };
@@ -85,7 +86,7 @@ export async function extractMenu(input: MenuModelInput): Promise<{ complete: bo
     maxRetries: 0,
   });
 
-  let content: Array<Record<string, unknown>>;
+  let content: any[];
   if (input.kind === "image") {
     const match = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(input.dataUrl);
     if (!match) throw new Error("invalidImage");
