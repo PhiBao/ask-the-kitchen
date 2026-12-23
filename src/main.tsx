@@ -13,6 +13,7 @@ import { SignInButton, SignOutButton } from "./Auth";
 import { NewCheck } from "./New";
 import { CheckPage } from "./Check";
 import { Privacy } from "./Privacy";
+import { HouseholdPage } from "./Household";
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -132,7 +133,7 @@ function App() {
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/callback" element={<Callback />} />
           <Route path="/proof" element={<main className="page"><h1 className="page-title">Proof</h1><p>Examples appear here after a separately consented call is published.</p></main>} />
-          <Route path="/household" element={<main className="page"><h1 className="page-title">Household</h1><p><Link to="/new">Start a new check</Link> or <Link to="/privacy">read the privacy notes</Link>.</p></main>} />
+          <Route path="/household" element={<HouseholdPage />} />
           <Route path="*" element={<main className="page"><h1 className="page-title">Not found</h1><p><Link to="/">Go home</Link></p></main>} />
         </Routes>
       </BrowserRouter>

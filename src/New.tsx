@@ -6,6 +6,7 @@ import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { TARGETS, TARGET_LABELS, type Target } from "../shared/domain";
 import { CheckRow, Field, Sheet } from "./Sheet";
+import { ConsentForm } from "./Household";
 
 const ERROR_TEXT: Record<string, string> = {
   forbidden: "You need to be signed in and belong to this household.",
@@ -216,6 +217,10 @@ export function NewCheck() {
       ) : null}
       {error ? <p className="error" role="alert">{error}</p> : null}
 
+      {user && household === null ? (
+        <ConsentForm />
+      ) : (
+      <>
       <p className="step">Step {step} of 4</p>
 
       {step === 1 ? (
@@ -389,6 +394,8 @@ export function NewCheck() {
           <p className="hint">This creates a private draft and questions only. Nothing is called until you explicitly approve on the next screen.</p>
         </Sheet>
       ) : null}
+      </>
+      )}
     </div>
   );
 }
