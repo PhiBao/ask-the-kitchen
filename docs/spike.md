@@ -26,3 +26,26 @@
 - Mastra `Agent.generate` with `structuredOutput` returned `complete: true` and legible dishes with verbatim snippets and probe hints (for example "Jammy Sunday Chicken" with a dressing hint; "Wild Chicken Bello"), through Token Factory. A tiny 32×32 test square returned a structured object as expected; larger real menus return dish lists.
 
 **Not yet done:** the authenticated `menus:analyze` action has not been exercised end-to-end through the deployed app; that happens in T12 with a signed-in operator and a real menu photo and URL. No branch was called.
+
+## Technical rehearsal — full call path (2026-12-23)
+
+**Scope:** a rehearsal on the labelled `rehearsal-kitchen` branch ("Technical rehearsal — simulated staff (not a restaurant)"). The founder's phone answered as a consenting simulated staff member through the validation-only Twilio bridge (`/twiml/forward`). **This is not restaurant validation, not a real venue, and cannot be published as proof.** No restaurant was contacted.
+
+**Successful run (`check` `jh73wzdqdx9y63y0x0tdp8y7j18mnn4y`, check page stage `complete`):**
+
+- Menu: registered public Sweetgreen menu URL read by the real provider path (10 dishes). Selected dish: Chicken Pesto Parm; topics: Peanut, Sesame.
+- Compiled plan: two questions (ingredients; shared equipment / cross-contact) with the short AI disclosure and `Press 1` / `Press 9` consent gate.
+- Call sequence (UTC): request approved 06:08:49; events `dialing` 06:08:52, `answered` 06:09:23, `consent` 06:09:23, `question` 06:09:23, `turn` 06:09:37 ("The pesto vinaigrette contains sesame.", attributed to `q7-ingredients`), `question` 06:09:39, `turn` 06:09:56 ("The dressing is mixed with utensils also used for peanut dishes.", attributed to `q7-equipment`), `ended` 06:10:04.
+- Audio upload: 1,259,564-byte 16 kHz mono WAV (40.48 s) stored through the signed worker endpoint; check moved `indexing` → `reviewAudio`; alignment produced two `candidate` quotes anchored to the exact turns and question IDs.
+- Owner review in the browser: both quotes confirmed ("Matches the audio" → `staffSaid`), audio playback and seek worked (`currentTime` advanced, duration 40.48 s), and the check finalised to `stage: complete`. Rehearsal banner remained visible throughout.
+
+**Bugs surfaced by earlier failed rehearsal attempts and fixed:**
+
+1. Long spoken disclosure (including callback number) was replaced with two short sentences: AI identity + purpose, `Press 1` for recording/transcription consent, `Press 9` to decline. The callback number is no longer read aloud (commit `07a0c40`).
+2. Twilio bridge DTMF pressed while the prompt was still playing did not reach the SIP leg. The gate now opens its listener before playout, keeps any digit pressed during the prompt, and starts the 15 s decision window after playout; a hang-up ends the wait immediately (`07a0c40`). In practice the reliable participant action is still: wait for the prompt to finish, then press 1.
+3. Worker cleanup let `asyncio.CancelledError` escape, so a normal call end skipped audio upload and the `ended` event. Fixed in `LiveInterviewIO.close`; the first live attempt reached the questions but stranded the check in `interviewing`.
+4. Watchdog did not reschedule when a live job's lease was still valid; permits for consumed/expired grants could still appear in the selector. Both fixed (`07a0c40`).
+5. The first successful capture attempt had STT classify a keypad `2` tone as a turn ("2."), which shortened that question's listening grace and cut off the real answer. Fixed (`36c4916`): non-alphabetic transcripts are ignored, and overlap/noise turns no longer shorten the remaining listening window; only a usable answer triggers the brief continuation grace.
+6. Review never moved the check out of `reviewAudio` after the last candidate was decided. Review now finalises to `complete` when every question is `staffSaid`, otherwise `partial`, with an internal reconciliation mutation for already-reviewed checks (`b8c5d91`).
+
+**Rehearsal branch timezone note:** the rehearsal branch's display timezone was changed to `Asia/Tokyo` so its synthetic 09:00–19:00 window stayed open after the first window closed. It is a simulated branch only; real branches keep their real local windows.
