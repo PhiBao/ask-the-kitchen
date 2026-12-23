@@ -11,6 +11,8 @@
 import type * as access from "../access.js";
 import type * as budget from "../budget.js";
 import type * as checks from "../checks.js";
+import type * as cleanup from "../cleanup.js";
+import type * as crons from "../crons.js";
 import type * as dispatch from "../dispatch.js";
 import type * as evidence from "../evidence.js";
 import type * as health from "../health.js";
@@ -33,6 +35,8 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   budget: typeof budget;
   checks: typeof checks;
+  cleanup: typeof cleanup;
+  crons: typeof crons;
   dispatch: typeof dispatch;
   evidence: typeof evidence;
   health: typeof health;

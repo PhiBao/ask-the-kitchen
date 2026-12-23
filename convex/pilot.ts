@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internalMutation, internalQuery, query } from "./_generated/server";
 import { homeForSubject, requireMembership, requireSubject, sha256Hex } from "./access";
 import { env } from "./_generated/server";
+import { revokePasses } from "./cleanup";
 
 export function pilotEnabled(): boolean {
   return (env as any).PILOT_ENABLED === "true";
@@ -88,8 +89,28 @@ export const revokeGrant = internalMutation({
       .query("grants")
       .withIndex("by_branch_slotStart", (q) => q.eq("branch", branch._id))
       .collect();
+    const now = Date.now();
     for (const g of grants) {
-      if (g.revokedAt === undefined) await ctx.db.patch("grants", g._id, { revokedAt: Date.now() });
+      if (g.revokedAt === undefined) await ctx.db.patch("grants", g._id, { revokedAt: now });
+    }
+    const checks = await ctx.db
+      .query("checks")
+      .withIndex("by_branch_created", (q) => q.eq("branch", branch._id))
+      .collect();
+    for (const c of checks) {
+      if (["scheduled", "dialing", "awaitingKey", "interviewing"].includes(c.stage)) {
+        await ctx.db.patch("checks", c._id, { stage: "cancelled", stopCode: "revoked", endedAt: now, updatedAt: now });
+        const jobs = await ctx.db
+          .query("jobs")
+          .withIndex("by_check", (q) => q.eq("check", c._id))
+          .collect();
+        for (const j of jobs) {
+          if (!["complete", "partial", "refused", "withdrawn", "cancelled", "failed", "noAnswer", "expired"].includes(j.state)) {
+            await ctx.db.patch("jobs", j._id, { state: "cancelled" });
+          }
+        }
+      }
+      await revokePasses(ctx, c._id, now);
     }
     return { ok: true as const };
   },

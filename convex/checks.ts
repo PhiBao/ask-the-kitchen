@@ -6,6 +6,7 @@ import { internal } from "./_generated/api";
 import { env } from "./_generated/server";
 import { sha256Hex } from "./signature";
 import { businessWindowOpen } from "./jobs";
+import { deleteCheckCompletely } from "./cleanup";
 import { buildQuestions, sanitizeLabel, type MenuItem } from "../shared/questions";
 import { TERMINAL_STAGES } from "../shared/domain";
 
@@ -451,24 +452,7 @@ export const deleteCheck = mutation({
       .withIndex("by_home_sub", (q: any) => q.eq("home", check.home).eq("sub", sub))
       .first();
     if (!member) throw new Error("notFound");
-    const turns = await ctx.db
-      .query("turns")
-      .withIndex("by_check_seq", (q: any) => q.eq("check", check._id))
-      .collect();
-    for (const t of turns) await ctx.db.delete("turns", t._id);
-    const ev = await ctx.db
-      .query("evidence")
-      .withIndex("by_check_question", (q: any) => q.eq("check", check._id))
-      .collect();
-    for (const e of ev) await ctx.db.delete("evidence", e._id);
-    const passes = await ctx.db
-      .query("passes")
-      .withIndex("by_check", (q: any) => q.eq("check", check._id))
-      .collect();
-    for (const p of passes) await ctx.db.patch("passes", p._id, { revokedAt: Date.now() });
-    if (check.photoId) await ctx.storage.delete(check.photoId);
-    if (check.audioId) await ctx.storage.delete(check.audioId);
-    await ctx.db.delete("checks", check._id);
+    await deleteCheckCompletely(ctx, check);
     return { ok: true as const };
   },
 });

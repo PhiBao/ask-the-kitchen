@@ -128,6 +128,7 @@ export default defineSchema({
   })
     .index("by_home_created", ["home", "createdAt"])
     .index("by_expiresAt", ["expiresAt"])
+    .index("by_endedAt", ["endedAt"])
     .index("by_branch_created", ["branch", "createdAt"]),
 
   turns: defineTable({
@@ -178,7 +179,8 @@ export default defineSchema({
     revokedAt: v.optional(v.number()),
   })
     .index("by_tokenHash", ["tokenHash"])
-    .index("by_check", ["check"]),
+    .index("by_check", ["check"])
+    .index("by_expiresAt", ["expiresAt"]),
 
   releases: defineTable({
     check: v.id("checks"),

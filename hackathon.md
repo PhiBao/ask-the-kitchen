@@ -8,7 +8,7 @@
 - **Frontend:** Vercel
 - **Convex deployment:** https://beaming-puma-807.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, workos, firecrawl, treg, mastra, assemblyai, photon, sentry
+- **Partner stack:** convex, workos, firecrawl, treg, mastra, assemblyai
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, HTTP actions, scheduled functions, file storage, realtime queries
 - **Auth:** WorkOS
 - **AI models:** Token Factory `nvidia/Nemotron-3.5-Super-VL` via Mastra (OpenAI-compatible); optional `gemini-3.5-flash-lite` path if a Google key is configured
@@ -23,9 +23,7 @@
 - **Firecrawl:** registered menu URL scrape (`convex/providers.ts`)
 - **Mastra:** menu extraction and evidence alignment agents with structured output (`convex/model.ts`)
 - **AssemblyAI:** streaming STT and TTS in the consented call interview (`worker/transport.py`, `worker/interview.py`)
-- **Photon:** outbound voice number + SIP trunk configured in the LiveKit SIP trunk used by the worker (`worker/transport.py` places calls via `LIVEKIT_SIP_TRUNK_ID`; no Photon SDK call in source)
-- **Sentry:** worker/server import placeholder only so far; frontend capture lands in T20
-- **Google AI (`@ai-sdk/google`):** optional fallback model path in `convex/model.ts`; not active without a Google key
+- **Configured outside the repo, not claimed yet:** Photon provides the voice number and SIP trunk configured in LiveKit Cloud (`LIVEKIT_SIP_TRUNK_ID`), but no Photon SDK/API call exists in source yet. Sentry capture and the optional Google model fallback are not yet proven in code paths and are not listed in the partner stack.
 
 ## Log
 

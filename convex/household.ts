@@ -9,6 +9,7 @@ import {
   sha256Hex,
 } from "./access";
 import { validateTargets } from "../shared/domain";
+import { cancelActiveChecksForHome, deleteCheckCompletely, revokePasses } from "./cleanup";
 
 const consentArgs = {
   adultConfirm: v.boolean(),
@@ -159,6 +160,12 @@ export const remove = mutation({
       if (owners.length <= 1) throw new Error("invalid");
     }
     await ctx.db.delete("members", target._id);
+    await cancelActiveChecksForHome(ctx, args.home);
+    const homeChecks = await ctx.db
+      .query("checks")
+      .withIndex("by_home_created", (q) => q.eq("home", args.home))
+      .collect();
+    for (const c of homeChecks) await revokePasses(ctx, c._id);
     return { ok: true as const };
   },
 });
@@ -221,6 +228,27 @@ export const deleteHome = mutation({
   args: { home: v.id("homes") },
   handler: async (ctx, args) => {
     await requireOwner(ctx, args.home);
+    const now = Date.now();
+    await cancelActiveChecksForHome(ctx, args.home, now);
+    const checks = await ctx.db
+      .query("checks")
+      .withIndex("by_home_created", (q) => q.eq("home", args.home))
+      .collect();
+    for (const c of checks) await deleteCheckCompletely(ctx, c);
+    const jobsLeft = await ctx.db.query("jobs").take(2000);
+    for (const j of jobsLeft) {
+      if (!checks.some((c) => c._id === j.check)) {
+        const orphanCheck = await ctx.db.get("checks", j.check);
+        if (!orphanCheck) {
+          const events = await ctx.db
+            .query("events")
+            .withIndex("by_attempt_seq", (q) => q.eq("attemptId", j.attemptId))
+            .collect();
+          for (const e of events) await ctx.db.delete("events", e._id);
+          await ctx.db.delete("jobs", j._id);
+        }
+      }
+    }
     const members = await ctx.db
       .query("members")
       .withIndex("by_home_sub", (q) => q.eq("home", args.home))
@@ -230,15 +258,19 @@ export const deleteHome = mutation({
       .query("sets")
       .withIndex("by_home", (q) => q.eq("home", args.home))
       .collect();
-    for (const s of sets) await ctx.db.delete("sets", s._id);
+    for (const s2 of sets) await ctx.db.delete("sets", s2._id);
     const reqs = await ctx.db
       .query("requests")
       .withIndex("by_home_sub", (q) => q.eq("home", args.home))
       .collect();
     for (const r of reqs) await ctx.db.delete("requests", r._id);
     const invites = await ctx.db.query("invites").collect();
-    for (const i of invites.filter((x) => x.home === args.home)) {
-      await ctx.db.delete("invites", i._id);
+    for (const i2 of invites.filter((x) => x.home === args.home)) {
+      await ctx.db.delete("invites", i2._id);
+    }
+    const permits = await ctx.db.query("permits").collect();
+    for (const p2 of permits.filter((x) => x.home === args.home)) {
+      await ctx.db.delete("permits", p2._id);
     }
     await ctx.db.delete("homes", args.home);
     return { ok: true as const };
