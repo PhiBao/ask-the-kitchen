@@ -5,11 +5,15 @@
 - **Live app:** https://ask-the-kitchen.vercel.app
 - **Public repo:** https://github.com/PhiBao/ask-the-kitchen
 - **Build log:** [hackathon.md](hackathon.md)
-- **Data-flow diagram:** [docs/flow.svg](docs/flow.svg)
+- **Diagrams:** [how it works](docs/how-it-works.png) · [architecture](docs/architecture.png) · [audio gate and access](docs/flow.svg)
 
 A menu tells you what sounds good. It cannot tell you which sauce contains sesame, or whether the fryer is shared with peanut dishes. Ask the Kitchen turns a real menu into the exact two-lane question sheet to ask a restaurant, runs the consented call script, keeps the staff's exact words beside each question, and turns the reviewed words into a private, expiring pass for the table.
 
 It is a record of a conversation, not a safety verdict. There are no “safe to eat” answers, scores or green/red dish ratings. Questions that were not answered stay visible as gaps.
+
+![How Ask the Kitchen works: pick dishes and topics, build a question sheet from the registered menu, approve a consent-gated call where staff press 1 before audio starts, confirm exact words while leaving gaps visible, then show a private two-hour pass at the table](docs/how-it-works.png)
+
+*The guest planner stops after the question sheet with no call. The complete call available today is a technical rehearsal with simulated staff; no real restaurant has been called and no public proof is published yet.*
 
 ## Why it matters
 
@@ -47,18 +51,9 @@ Direct routes: `/` home · `/new` question sheet wizard · `/check/:id` plan/cal
 
 ## How it works
 
-```
-Vercel SPA (Vite + React 19 + TypeScript)
-  │ WorkOS AuthKit sign-in · Convex realtime queries
-  ▼
-Convex prod (authz, dispatch, budgets, storage, HTTP routes, crons, passes, proof)
-  │ signed HTTPS: /worker/claim, /worker/event, /worker/audio
-  ▼
-Fly worker (Python 3.12, FastAPI, LiveKit Agents, AssemblyAI STT/TTS)
-  │ LiveKit SIP trunk (Photon number configured outside repo)
-  ▼
-Restaurant phone (rehearsals use the validation-only Twilio bridge → founder phone)
-```
+![Ask the Kitchen architecture: the diner browser and menu reader connect to a Convex backend, which sends a signed call through the consent-gated Fly worker to a staff phone and issues a private two-hour pass](docs/architecture.png)
+
+**Stack:** Vercel SPA (Vite + React 19 + TypeScript) → Convex prod (authz, dispatch, budgets, storage, crons, passes, proof) → Fly worker (Python 3.12, LiveKit Agents, AssemblyAI) → LiveKit SIP → staff phone. Convex reaches the worker on signed HTTPS routes (`/worker/claim`, `/worker/event`, `/worker/audio`). Rehearsals route the validation-only Twilio bridge to the founder's phone with simulated staff; no real venue is called.
 
 [docs/flow.svg](docs/flow.svg) answers the central privacy question: **no audio is subscribed, buffered, recorded or transcribed before keypad 1**, and it maps who can read what afterwards.
 

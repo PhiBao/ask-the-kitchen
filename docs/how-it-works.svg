@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 1000 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="how-it-works-title how-it-works-desc" id="how-it-works-root">
+        <title id="how-it-works-title">Ask the Kitchen product flow</title>
+        <desc id="how-it-works-desc">A diner picks dishes and topics, the app builds a question sheet from the registered menu (or a signed-in menu photo), an owner approves a call where staff press keypad 1 before any audio is recorded, the owner confirms verbatim quotes and leaves gaps visible, and a private two-hour pass shows those quotes and gaps at the table. Guest planning stops after the question sheet with no call. Current complete-call proof is a rehearsal with simulated staff, not a restaurant.</desc>
+        <defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #how-it-works-root { --color-paper: #f4f2ec;
+      --color-ink: #14161c;
+      --color-muted: #4a4f5c;
+      --color-accent: #0d6e6e;
+      --font-sans: 'Geist', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', Georgia, serif;
+      --font-mono: 'Geist Mono', ui-monospace, monospace; }
+      #how-it-works-root { font-family: var(--font-sans); color: var(--color-ink); }
+      #how-it-works-root .diagram-container { width: 100%; overflow-x: auto; }
+      #how-it-works-root .diagram-container { overflow-x: visible; }</style>
+          <marker id="how-it-works-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4a4f5c"/></marker>
+        </defs>
+
+        <rect width="1000" height="600" fill="#f4f2ec"/>
+
+        <!-- Header -->
+        <text x="52" y="58" fill="#4a4f5c" font-size="8" font-family="'Geist Mono', monospace" font-weight="500" letter-spacing="0.16em">ASK THE KITCHEN · HOW IT WORKS</text>
+        <text x="52" y="96" fill="#14161c" font-size="32" font-family="'Instrument Serif', Georgia, serif" font-weight="400" letter-spacing="-0.4">From a menu link to a table pass you can show</text>
+        <text x="52" y="122" fill="#4a4f5c" font-size="11" font-family="'Geist', sans-serif">A diner gets exact questions, an owner-reviewed record of what staff said, and a private expiring pass — never a safe-to-eat verdict.</text>
+        <line x1="52" y1="146" x2="948" y2="146" stroke="#14161c" stroke-opacity="0.12" stroke-width="0.8"/>
+
+        <!-- Stage connectors (drawn before nodes) -->
+        <line x1="212" y1="276" x2="236" y2="276" stroke="#4a4f5c" stroke-width="1.2" marker-end="url(#how-it-works-arrow)"/>
+        <line x1="396" y1="276" x2="420" y2="276" stroke="#4a4f5c" stroke-width="1.2" marker-end="url(#how-it-works-arrow)"/>
+        <line x1="580" y1="276" x2="604" y2="276" stroke="#4a4f5c" stroke-width="1.2" marker-end="url(#how-it-works-arrow)"/>
+        <line x1="764" y1="276" x2="788" y2="276" stroke="#4a4f5c" stroke-width="1.2" marker-end="url(#how-it-works-arrow)"/>
+
+        <!-- 01 Pick dishes & topics -->
+        <rect x="52" y="172" width="160" height="208" rx="6" fill="#f4f2ec"/>
+        <rect x="52" y="172" width="160" height="208" rx="6" fill="#ffffff" stroke="#14161c" stroke-opacity="0.25" stroke-width="1"/>
+        <text x="64" y="196" fill="#8b909c" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.08em">DINER</text>
+        <text x="200" y="196" fill="#8b909c" font-size="8" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="end">01</text>
+        <text x="64" y="226" fill="#14161c" font-size="12" font-family="'Geist', sans-serif" font-weight="600">Pick dishes &amp; topics</text>
+        <text x="64" y="252" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Choose a registered</text>
+        <text x="64" y="265.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">restaurant, then pick</text>
+        <text x="64" y="279" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">up to 3 dishes and</text>
+        <text x="64" y="292.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">1–3 topics. Signed-in</text>
+        <text x="64" y="306" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">checks may use a photo.</text>
+        <line x1="64" y1="332" x2="200" y2="332" stroke="#14161c" stroke-opacity="0.10" stroke-width="0.8"/>
+        <text x="64" y="354" fill="#4a4f5c" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">MENU + DISHES + TOPICS</text>
+
+        <!-- 02 Build question sheet -->
+        <rect x="236" y="172" width="160" height="208" rx="6" fill="#f4f2ec"/>
+        <rect x="236" y="172" width="160" height="208" rx="6" fill="#ffffff" stroke="#14161c" stroke-opacity="0.25" stroke-width="1"/>
+        <text x="248" y="196" fill="#8b909c" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.08em">ASK THE KITCHEN</text>
+        <text x="384" y="196" fill="#8b909c" font-size="8" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="end">02</text>
+        <text x="248" y="226" fill="#14161c" font-size="12" font-family="'Geist', sans-serif" font-weight="600">Build question sheet</text>
+        <text x="248" y="252" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Reads the menu and writes</text>
+        <text x="248" y="265.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">writes ingredient and</text>
+        <text x="248" y="279" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">shared-equipment questions</text>
+        <text x="248" y="292.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">for each chosen dish.</text>
+        <line x1="248" y1="332" x2="384" y2="332" stroke="#14161c" stroke-opacity="0.10" stroke-width="0.8"/>
+        <text x="248" y="354" fill="#4a4f5c" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">FIRECRAWL · MASTRA</text>
+
+        <!-- 03 Consent-gated call (focal) -->
+        <rect x="420" y="172" width="160" height="208" rx="6" fill="#f4f2ec"/>
+        <rect x="420" y="172" width="160" height="208" rx="6" fill="#0d6e6e" fill-opacity="0.08" stroke="#0d6e6e" stroke-width="1.3"/>
+        <text x="432" y="196" fill="#0d6e6e" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.08em">OWNER + STAFF</text>
+        <text x="568" y="196" fill="#0d6e6e" font-size="8" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="end">03</text>
+        <text x="432" y="226" fill="#14161c" font-size="12" font-family="'Geist', sans-serif" font-weight="600">Consent-gated call</text>
+        <text x="432" y="252" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Owner approves one call.</text>
+        <text x="432" y="265.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Staff hear AI + purpose;</text>
+        <text x="432" y="279" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">press 1 before audio,</text>
+        <text x="432" y="292.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">recording or STT start.</text>
+        <text x="432" y="306" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Press 9 declines and wipes.</text>
+        <line x1="432" y1="332" x2="568" y2="332" stroke="#0d6e6e" stroke-opacity="0.25" stroke-width="0.8"/>
+        <text x="432" y="354" fill="#0d6e6e" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">KEYPAD 1 = AUDIO GATE</text>
+
+        <!-- 04 Confirm exact words -->
+        <rect x="604" y="172" width="160" height="208" rx="6" fill="#f4f2ec"/>
+        <rect x="604" y="172" width="160" height="208" rx="6" fill="#ffffff" stroke="#14161c" stroke-opacity="0.25" stroke-width="1"/>
+        <text x="616" y="196" fill="#8b909c" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.08em">OWNER</text>
+        <text x="752" y="196" fill="#8b909c" font-size="8" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="end">04</text>
+        <text x="616" y="226" fill="#14161c" font-size="12" font-family="'Geist', sans-serif" font-weight="600">Confirm exact words</text>
+        <text x="616" y="252" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Owner hears the call and</text>
+        <text x="616" y="265.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">confirms verbatim quotes.</text>
+        <text x="616" y="279" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Unanswered or conflicting</text>
+        <text x="616" y="292.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">items stay visible as gaps.</text>
+        <line x1="616" y1="332" x2="752" y2="332" stroke="#14161c" stroke-opacity="0.10" stroke-width="0.8"/>
+        <text x="616" y="354" fill="#4a4f5c" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">OWNER-CONFIRMED QUOTES</text>
+
+        <!-- 05 Show private pass -->
+        <rect x="788" y="172" width="160" height="208" rx="6" fill="#f4f2ec"/>
+        <rect x="788" y="172" width="160" height="208" rx="6" fill="#ffffff" stroke="#14161c" stroke-opacity="0.25" stroke-width="1"/>
+        <text x="800" y="196" fill="#8b909c" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.08em">TABLE</text>
+        <text x="936" y="196" fill="#8b909c" font-size="8" font-family="'Geist Mono', monospace" font-weight="600" text-anchor="end">05</text>
+        <text x="800" y="226" fill="#14161c" font-size="12" font-family="'Geist', sans-serif" font-weight="600">Show private pass</text>
+        <text x="800" y="252" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Private link at /p/#token</text>
+        <text x="800" y="265.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">shows reviewed quotes and</text>
+        <text x="800" y="279" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">gaps for 2 hours. No audio,</text>
+        <text x="800" y="292.5" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">account or internal IDs.</text>
+        <text x="800" y="306" fill="#4a4f5c" font-size="9.5" font-family="'Geist', sans-serif">Revoke any time; expires.</text>
+        <line x1="800" y1="332" x2="936" y2="332" stroke="#14161c" stroke-opacity="0.10" stroke-width="0.8"/>
+        <text x="800" y="354" fill="#4a4f5c" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">PRIVATE LINK · 2H EXPIRY</text>
+
+        <!-- Guest planner note -->
+        <rect x="52" y="404" width="440" height="88" rx="6" fill="#14161c" fill-opacity="0.025" stroke="#14161c" stroke-opacity="0.10" stroke-width="0.8"/>
+        <text x="68" y="428" fill="#4a4f5c" font-size="8" font-family="'Geist Mono', monospace" font-weight="500" letter-spacing="0.10em">GUEST PLANNER · PUBLIC, NO ACCOUNT</text>
+        <text x="68" y="450" fill="#14161c" font-size="10" font-family="'Geist', sans-serif">Stops after step 02: questions only, no call, no saved plan.</text>
+        <text x="68" y="466" fill="#4a4f5c" font-size="10" font-family="'Geist', sans-serif">Guests can read registered menus — capped to protect live tests.</text>
+
+        <!-- Honest boundary note (second accent) -->
+        <rect x="508" y="404" width="440" height="88" rx="6" fill="#0d6e6e" fill-opacity="0.06" stroke="#0d6e6e" stroke-width="1"/>
+        <text x="524" y="428" fill="#0d6e6e" font-size="8" font-family="'Geist Mono', monospace" font-weight="500" letter-spacing="0.10em">HONEST BOUNDARY · CURRENT PROOF</text>
+        <text x="524" y="450" fill="#14161c" font-size="10" font-family="'Geist', sans-serif">The complete call is a technical rehearsal with simulated staff, not a restaurant.</text>
+        <text x="524" y="466" fill="#4a4f5c" font-size="10" font-family="'Geist', sans-serif">Real-venue clearances and public proof come next; none published yet.</text>
+
+        <!-- Legend strip -->
+        <line x1="52" y1="532" x2="948" y2="532" stroke="#14161c" stroke-opacity="0.12" stroke-width="0.8"/>
+        <text x="52" y="558" fill="#4a4f5c" font-size="8" font-family="'Geist Mono', monospace" font-weight="500" letter-spacing="0.14em">LEGEND</text>
+        <line x1="128" y1="554" x2="156" y2="554" stroke="#4a4f5c" stroke-width="1.2" marker-end="url(#how-it-works-arrow)"/>
+        <text x="164" y="558" fill="#4a4f5c" font-size="9" font-family="'Geist', sans-serif">Stage handoff</text>
+        <rect x="276" y="548" width="16" height="12" rx="2" fill="#0d6e6e" fill-opacity="0.08" stroke="#0d6e6e" stroke-width="1"/>
+        <text x="300" y="558" fill="#4a4f5c" font-size="9" font-family="'Geist', sans-serif">Consent gate</text>
+        <text x="948" y="558" fill="#4a4f5c" font-size="7.5" font-family="'Geist Mono', monospace" letter-spacing="0.08em" text-anchor="end">NO AUDIO BEFORE KEYPAD 1 · NO SAFE-TO-EAT VERDICT</text>
+      </svg>
