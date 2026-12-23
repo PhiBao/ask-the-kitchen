@@ -12,6 +12,7 @@ import type * as access from "../access.js";
 import type * as budget from "../budget.js";
 import type * as checks from "../checks.js";
 import type * as dispatch from "../dispatch.js";
+import type * as evidence from "../evidence.js";
 import type * as health from "../health.js";
 import type * as household from "../household.js";
 import type * as http from "../http.js";
@@ -33,6 +34,7 @@ declare const fullApi: ApiFromModules<{
   budget: typeof budget;
   checks: typeof checks;
   dispatch: typeof dispatch;
+  evidence: typeof evidence;
   health: typeof health;
   household: typeof household;
   http: typeof http;

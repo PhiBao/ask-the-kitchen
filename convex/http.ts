@@ -133,4 +133,126 @@ http.route({
   }),
 });
 
+
+let jwksCache: { key: string; at: number; keys: any[] } = { key: "", at: 0, keys: [] };
+
+function b64urlToBytes(value: string): Uint8Array {
+  const pad = value.length % 4 === 0 ? "" : "=".repeat(4 - (value.length % 4));
+  const b64 = value.replace(/-/g, "+").replace(/_/g, "/") + pad;
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function getJwks(clientId: string): Promise<any[]> {
+  const now = Date.now();
+  if (jwksCache.key === clientId && now - jwksCache.at < 3_600_000 && jwksCache.keys.length > 0) {
+    return jwksCache.keys;
+  }
+  const res = await fetch(`https://api.workos.com/sso/jwks/${clientId}`, { signal: AbortSignal.timeout(8_000) });
+  if (!res.ok) return jwksCache.key === clientId ? jwksCache.keys : [];
+  const body: any = await res.json();
+  const keys = Array.isArray(body?.keys) ? body.keys : [];
+  jwksCache = { key: clientId, at: now, keys };
+  return keys;
+}
+
+async function verifyWorkosJwt(token: string, clientId: string): Promise<string | null> {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0]!)));
+    const payload = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1]!)));
+    if (header?.alg !== "RS256") return null;
+    const keys = await getJwks(clientId);
+    const jwk = keys.find((k) => k.kid === header.kid) ?? keys[0];
+    if (!jwk) return null;
+    const key = await crypto.subtle.importKey(
+      "jwk",
+      { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: "RS256", ext: true },
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    const valid = await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5",
+      key,
+      b64urlToBytes(parts[2]!),
+      new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
+    );
+    if (!valid) return null;
+    const now = Math.floor(Date.now() / 1000);
+    const issuer = "https://api.workos.com/";
+    const issuer2 = `https://api.workos.com/user_management/${clientId}`;
+    if (payload?.iss !== issuer && payload?.iss !== issuer2) return null;
+    if (typeof payload?.exp !== "number" || payload.exp <= now) return null;
+    if (typeof payload?.sub !== "string" || !payload.sub) return null;
+    return payload.sub;
+  } catch {
+    return null;
+  }
+}
+
+function corsHeaders(origin: string | null, allowed: string | undefined): Record<string, string> {
+  const headers: Record<string, string> = {};
+  if (origin && allowed && origin === allowed) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
+    headers["Access-Control-Allow-Methods"] = "GET, OPTIONS";
+    headers["Vary"] = "Origin";
+  }
+  return headers;
+}
+
+http.route({
+  pathPrefix: "/media/",
+  method: "OPTIONS",
+  handler: httpAction(async (_ctx, request) => {
+    const allowed = (env as any).APP_ORIGIN as string | undefined;
+    return new Response(null, { status: 204, headers: corsHeaders(request.headers.get("origin"), allowed) });
+  }),
+});
+
+http.route({
+  pathPrefix: "/media/",
+  method: "GET",
+  handler: httpAction(async (ctx, request) => {
+    const allowed = (env as any).APP_ORIGIN as string | undefined;
+    const cors = corsHeaders(request.headers.get("origin"), allowed);
+    const url = new URL(request.url);
+    const rest = url.pathname.slice("/media/".length).split("/");
+    const checkId = rest[0] ?? "";
+    const kind = rest[1] ?? "";
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(checkId) || (kind !== "audio" && kind !== "photo")) {
+      return json(404, { ok: false, error: "notFound" });
+    }
+    const auth = request.headers.get("authorization") ?? "";
+    if (!auth.startsWith("Bearer ")) return json(401, { ok: false, error: "unauthenticated" });
+    const clientId = (env as any).WORKOS_CLIENT_ID as string | undefined;
+    if (!clientId) return json(503, { ok: false, error: "unavailable" });
+    const sub = await verifyWorkosJwt(auth.slice(7), clientId);
+    if (!sub) return json(401, { ok: false, error: "unauthenticated" });
+    const meta: any = await ctx.runQuery(internal.evidence.mediaMeta, { checkId: checkId as never });
+    if (!meta) return json(404, { ok: false, error: "notFound" });
+    const role: string | null = await ctx.runQuery(internal.evidence.memberRole, { home: meta.home, sub });
+    if (!role) return json(404, { ok: false, error: "notFound" });
+    if (kind === "audio" && role !== "owner") return json(403, { ok: false, error: "forbidden" });
+    const storageId = kind === "audio" ? meta.audioId : meta.photoId;
+    if (!storageId) return json(404, { ok: false, error: "notFound" });
+    const blob = await ctx.storage.get(storageId);
+    if (!blob) return json(404, { ok: false, error: "notFound" });
+    return new Response(blob, {
+      status: 200,
+      headers: {
+        ...cors,
+        "Content-Type": kind === "audio" ? "audio/wav" : (blob.type || "image/jpeg"),
+        "Cache-Control": "no-store, private",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }),
+});
+
 export default http;

@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { env } from "./_generated/server";
 import { sha256Hex } from "./signature";
 
@@ -166,6 +167,7 @@ export const recordEvent = internalMutation({
     const payload = (args.payload ?? {}) as Record<string, any>;
     const kind = args.kind;
     const grant = check.grant ? await ctx.db.get("grants", check.grant) : null;
+    let outcomeStage: string | null = null;
 
     // Grant revocation after consent stops any further staff content.
     if (grant?.revokedAt !== undefined && ["turn", "question"].includes(kind)) {
@@ -240,6 +242,7 @@ export const recordEvent = internalMutation({
         jobState = "noAnswer";
         checkStage = "noAnswer";
       }
+      outcomeStage = checkStage;
       await ctx.db.patch("jobs", job._id, { state: jobState });
       await ctx.db.patch("checks", check._id, {
         stage: checkStage,
@@ -259,6 +262,9 @@ export const recordEvent = internalMutation({
       digest: args.digest,
       at: now,
     });
+    if (kind === "ended" && outcomeStage === "indexing") {
+      await ctx.scheduler.runAfter(0, internal.model.alignEvidenceAction, { checkId: check._id });
+    }
     return { ok: true as const };
   },
 });

@@ -51,7 +51,7 @@ export const sendCall = internalAction({
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
         body,
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(25_000),
       });
     } catch {
       await ctx.runMutation(internal.jobs.markDispatchFailed, { attemptId: args.attemptId, reason: "unavailable" });
