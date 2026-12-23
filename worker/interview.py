@@ -184,6 +184,10 @@ class InterviewState:
         clean = " ".join((text or "").split())
         if not clean:
             return None
+        # Keypad tones and other non-speech can surface as a bare number ("2.").
+        # They are not answers to our open questions and must not close the turn.
+        if not any(ch.isalpha() for ch in clean):
+            return None
         if self.recorder.duration_ms and start_ms > self.recorder.duration_ms:
             return None
         qid = self.questions[self.current]["id"] if 0 <= self.current < len(self.questions) else None
@@ -294,14 +298,20 @@ class Interview:
             self.state.assistant_play_end()
 
             got_any = False
-            deadline_s = self.listen_timeout_s
+            # A question keeps its full listening window. Only a usable answer
+            # shortens the wait to a brief grace period for a continuation;
+            # overlap/noise must not cut off the rest of the window.
+            deadline_ms = self.clock() + int(self.listen_timeout_s * 1000)
             while True:
                 if self.state.status in ("ended", "withdrawn"):
                     break
                 if self.state.watchdog_expired(self.clock()):
                     self.state.expire(self.clock())
                     break
-                turn = await self.recv_turn(deadline_s)
+                remaining_s = (deadline_ms - self.clock()) / 1000.0
+                if remaining_s <= 0:
+                    break
+                turn = await self.recv_turn(remaining_s)
                 if self.state.status in ("ended", "withdrawn"):
                     break
                 if turn is None:
@@ -315,22 +325,23 @@ class Interview:
                     end_ms=int(turn.get("endMs", 0)),
                     now_ms=self.clock(),
                 )
-                if recorded is not None:
+                if recorded is None:
+                    continue
+                if recorded.usable:
                     got_any = True
-                    await self._emit(
-                        "turn",
-                        {
-                            "questionId": recorded.question_id,
-                            "speaker": "staff",
-                            "text": recorded.final_text,
-                            "startMs": recorded.start_ms,
-                            "endMs": recorded.end_ms,
-                            "usable": recorded.usable,
-                            "reason": recorded.reason,
-                        },
-                    )
-                # Wait briefly to catch a continuation, then close the question.
-                deadline_s = self.grace_s
+                    deadline_ms = self.clock() + int(self.grace_s * 1000)
+                await self._emit(
+                    "turn",
+                    {
+                        "questionId": recorded.question_id,
+                        "speaker": "staff",
+                        "text": recorded.final_text,
+                        "startMs": recorded.start_ms,
+                        "endMs": recorded.end_ms,
+                        "usable": recorded.usable,
+                        "reason": recorded.reason,
+                    },
+                )
 
             if self.state.status in ("ended", "withdrawn"):
                 break

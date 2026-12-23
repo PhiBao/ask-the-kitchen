@@ -196,3 +196,49 @@ def test_interview_withdraw_stops_promptly():
         assert interview.state.turns == [] and interview.state.recorder.bytes_len == 0
 
     asyncio.run(run())
+
+
+def test_bare_keypad_tone_is_not_an_answer():
+    state = InterviewState(questions=QUESTIONS)
+    state.start(0)
+    assert state.on_final_turn(speaker="staff", text="2.", start_ms=0, end_ms=200, now_ms=300) is None
+    assert state.turns == [] and state.answered == []
+
+
+def test_overlap_noise_does_not_shorten_listen_window():
+    async def run():
+        clock = Clock()
+        said = []
+
+        async def emit(kind, payload):
+            pass
+
+        async def say(text):
+            said.append(text)
+            clock.now += 500
+
+        script = [
+            # Q1: overlapping noise, then the real answer near the end of the window.
+            {"speaker": "staff", "text": "2.", "startMs": 100, "endMs": 200},
+            {"speaker": "staff", "text": "The sauce has peanut.", "startMs": 200, "endMs": 900},
+            None,
+            {"speaker": "staff", "text": "The same wok is used.", "startMs": 1200, "endMs": 1800},
+            None,
+        ]
+        waits = []
+
+        async def recv(timeout_s):
+            waits.append(timeout_s)
+            clock.now += 300
+            return script.pop(0) if script else None
+
+        interview = Interview(QUESTIONS, emit=emit, say=say, recv_turn=recv, clock=clock, listen_timeout_s=1.0, grace_s=0.1)
+        reason = await interview.run()
+        assert reason == "complete"
+        assert interview.state.answered == ["q1-ingredients", "q1-equipment"]
+        assert len(said) == 3
+        # First wait is the full 1s window; after the noise the remaining window is still offered.
+        assert waits[0] == 1.0
+        assert 0.0 < waits[1] < 1.0
+
+    asyncio.run(run())

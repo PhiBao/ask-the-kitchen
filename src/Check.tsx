@@ -206,7 +206,7 @@ export function CheckPage() {
                 </div>
                 <CheckRow label="I have read this exact question plan and understand this places one AI phone call to the branch." checked={readPlan} onChange={setReadPlan} />
                 <CheckRow label="I agree the selected topics and questions may be shared with this restaurant." checked={shareConsent} onChange={setShareConsent} />
-                <p className="hint">One call. Staff may decline. Recording and transcription start only after the staff member presses 1. Pressing 9 or saying stop ends it.</p>
+                <p className="hint">One call. Staff may decline. Recording and transcription start only after the staff member presses 1. After pressing 1, they answer each question once it finishes; pressing 9 or saying stop ends it.</p>
                 <button type="button" className="btn-primary" disabled={busy || !readPlan || !shareConsent || !selectedGrant} onClick={() => void onApprove()}>
                   {busy ? "Requesting call…" : `Approve & call ${check.branchName}`}
                 </button>
