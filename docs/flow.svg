@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860" role="img" aria-labelledby="flow-title flow-desc">
+  <title id="flow-title">Ask the Kitchen — when audio starts and who can read what</title>
+  <desc id="flow-desc">No audio is subscribed, buffered, recorded or transcribed until the restaurant staff member presses keypad 1. After that the owner can listen and review exact quotes; editors see only reviewed staff quotes and gaps; a Called-Ahead Pass bearer sees only reviewed quotes and gaps until expiry; public proof can only be released by the founder from a real non-rehearsal call, and nothing is published yet.</desc>
+  <defs>
+    <style>
+      .bg { fill: #f3f1ef; }
+      .card { fill: #f9f8f6; stroke: #d9d7d3; stroke-width: 1; }
+      .ink { fill: #252420; }
+      .rule { stroke: #ddd9d2; stroke-width: 1; }
+      .gate { fill: #f9f8f6; stroke: #252420; stroke-width: 1.5; }
+      .num { font-family: Georgia, 'Times New Roman', serif; font-size: 15px; fill: #777771; }
+      .eyebrow { font-family: Arial, Helvetica, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; fill: #777771; }
+      .h1 { font-family: Georgia, 'Times New Roman', serif; font-size: 27px; fill: #252420; }
+      .h2 { font-family: Georgia, 'Times New Roman', serif; font-size: 18px; fill: #252420; }
+      .h3 { font-family: Arial, Helvetica, sans-serif; font-size: 11px; font-weight: 700; fill: #252420; }
+      .body { font-family: Arial, Helvetica, sans-serif; font-size: 12.5px; fill: #252420; }
+      .small { font-family: Arial, Helvetica, sans-serif; font-size: 11px; fill: #777771; }
+      .axis { stroke: #c9c4bb; stroke-width: 1.5; }
+    </style>
+  </defs>
+  <rect class="bg" x="0" y="0" width="1200" height="860"/>
+
+  <text class="eyebrow" x="40" y="42">ASK THE KITCHEN · DATA FLOW</text>
+  <text class="h1" x="40" y="78">When does the phone send audio — and who can read what?</text>
+  <text class="body" x="40" y="102" style="fill:#59534d">A consented call is a short, bounded record of a conversation. It is not a food-safety assessment and never public proof without a separate release.</text>
+  <line class="rule" x1="40" y1="120" x2="1160" y2="120"/>
+
+  <text class="eyebrow" x="40" y="148">CALL LIFECYCLE</text>
+  <line class="axis" x1="78" y1="174" x2="78" y2="676"/>
+  <circle cx="78" cy="188" r="7" fill="#f3f1ef" stroke="#777771" stroke-width="1.5"/>
+  <circle cx="78" cy="300" r="9" fill="#252420"/>
+  <circle cx="78" cy="416" r="7" fill="#f3f1ef" stroke="#777771" stroke-width="1.5"/>
+  <circle cx="78" cy="516" r="7" fill="#f3f1ef" stroke="#777771" stroke-width="1.5"/>
+  <circle cx="78" cy="648" r="7" fill="#f3f1ef" stroke="#777771" stroke-width="1.5"/>
+
+  <rect class="card" x="108" y="166" width="640" height="98" rx="4"/>
+  <text class="num" x="128" y="192">01</text>
+  <text class="h2" x="162" y="192">Call placed · disclosure plays</text>
+  <text class="body" x="128" y="214">Staff hear the AI identity, purpose, and: “Press 1 to agree to recording and</text>
+  <text class="body" x="128" y="232">transcription; press 9 to decline.”</text>
+  <text class="small" x="128" y="252">Worker listens for keypad digits only — no audio subscription, buffer, recording, STT or transcript.</text>
+
+  <rect class="gate" x="108" y="276" width="640" height="100" rx="4"/>
+  <text class="num" x="128" y="302" style="fill:#252420">02</text>
+  <text class="h2" x="162" y="302">Keypad 1 pressed · the audio gate opens</text>
+  <text class="body" x="128" y="324" style="font-weight:700">This is when the phone starts sending audio to the worker.</text>
+  <text class="body" x="128" y="344">Only now does the worker subscribe to staff audio, record in bounded memory and stream STT.</text>
+  <text class="small" x="128" y="364">Keypad noise or overlap is never an answer; “9” withdraws, wipes the buffer and ends the call.</text>
+
+  <rect class="card" x="108" y="388" width="640" height="86" rx="4"/>
+  <text class="num" x="128" y="414">03</text>
+  <text class="h2" x="162" y="414">Questions finish · call ends</text>
+  <text class="body" x="128" y="436">Turns are timed; the WAV uploads through a signed endpoint to private storage.</text>
+  <text class="small" x="128" y="456">Audio and photos expire within 24 hours; checks within 7 days. No automatic redial.</text>
+
+  <rect class="card" x="108" y="486" width="640" height="110" rx="4"/>
+  <text class="num" x="128" y="512">04</text>
+  <text class="h2" x="162" y="512">Owner review</text>
+  <text class="body" x="128" y="534">Candidate quotes come only from finalized staff turns. The owner listens and chooses</text>
+  <text class="body" x="128" y="552">“Matches the audio” or “Leave unresolved”.</text>
+  <text class="small" x="128" y="572">Confirmed quotes become staffSaid. Conflicts and non-answers stay as explicit gaps.</text>
+  <text class="small" x="128" y="588">Editors never see audio, live turns or unreviewed candidates.</text>
+
+  <rect class="card" x="108" y="608" width="640" height="134" rx="4"/>
+  <text class="num" x="128" y="634">05</text>
+  <text class="h2" x="162" y="634">Sharing boundaries</text>
+  <rect x="128" y="650" width="188" height="78" rx="3" fill="#f3f1ef" stroke="#e4e2de"/>
+  <text class="h3" x="140" y="670">OWNER</text>
+  <text class="small" x="140" y="687">Audio + live turns + review</text>
+  <text class="small" x="140" y="703">Pass create / preview / revoke</text>
+  <text class="small" x="140" y="719">Revoke clears live views</text>
+  <rect x="328" y="650" width="188" height="78" rx="3" fill="#f3f1ef" stroke="#e4e2de"/>
+  <text class="h3" x="340" y="670">EDITOR</text>
+  <text class="small" x="340" y="687">Shared plan + reviewed words</text>
+  <text class="small" x="340" y="703">No audio · no unreviewed text</text>
+  <text class="small" x="340" y="719">No call approval or passes</text>
+  <rect x="528" y="650" width="198" height="78" rx="3" fill="#f7edd9" stroke="#e4d5b6"/>
+  <text class="h3" x="540" y="670" style="fill:#7a4a10">PUBLIC PROOF</text>
+  <text class="small" x="540" y="687" style="fill:#7a4a10">Founder release · real venue</text>
+  <text class="small" x="540" y="703" style="fill:#7a4a10">Rehearsals excluded</text>
+  <text class="small" x="540" y="719" style="fill:#7a4a10">No release yet · none published</text>
+
+  <text class="eyebrow" x="800" y="148">WHO CAN READ WHAT</text>
+
+  <rect class="card" x="800" y="166" width="360" height="212" rx="4"/>
+  <text class="h2" x="820" y="194">Called-Ahead Pass</text>
+  <text class="small" x="820" y="214">Bearer link /p/#&lt;token&gt; · fragment removed before paint</text>
+  <text class="body" x="820" y="240">Anyone with the link can read, until it expires:</text>
+  <text class="body" x="820" y="262">• branch, call time, topics and dishes</text>
+  <text class="body" x="820" y="282">• exact reviewed staffSaid quotes</text>
+  <text class="body" x="820" y="302">• explicit unresolved or conflicting gaps</text>
+  <text class="body" x="820" y="324" style="fill:#7a4a10">Never: audio, transcript, account, internal IDs</text>
+  <text class="small" x="820" y="344">Expires 2 hours after call end; rotation revokes</text>
+  <text class="small" x="820" y="360">the old token; revoke and expiry clear live views.</text>
+
+  <rect class="card" x="800" y="388" width="360" height="172" rx="4"/>
+  <text class="h2" x="820" y="416">Restaurant staff</text>
+  <text class="body" x="820" y="438">Hears only the short AI disclosure and the approved</text>
+  <text class="body" x="820" y="456">dish questions read aloud.</text>
+  <text class="body" x="820" y="478">Never sees the app, household identity or history.</text>
+  <text class="small" x="820" y="498">Consent: keypad 1 after the prompt; 9 or stop declines.</text>
+  <text class="small" x="820" y="514">No real restaurant is called in this pilot build yet.</text>
+  <line class="rule" x1="820" y1="528" x2="1140" y2="528"/>
+  <text class="small" x="820" y="546">Audio 24h · checks 7d · rehearsals never publish</text>
+
+  <rect class="card" x="800" y="572" width="360" height="170" rx="4"/>
+  <text class="h2" x="820" y="600">Public guest planner</text>
+  <text class="body" x="820" y="624">Reads one exact registered public menu URL to build</text>
+  <text class="body" x="820" y="642">questions only.</text>
+  <text class="body" x="820" y="664">No household, no dialing, no approval, no saved plan.</text>
+  <text class="body" x="820" y="686">Limits: 5/hour global · 8/day per keyed IP hash.</text>
+  <text class="small" x="820" y="706">Questions only. No restaurant was called.</text>
+  <text class="small" x="820" y="722">Never mixed with published staff answers.</text>
+
+  <rect x="40" y="758" width="1120" height="58" rx="4" fill="#f9f8f6" stroke="#252420" stroke-width="1.5"/>
+  <text class="h3" x="60" y="781" style="letter-spacing:1.2px">AUDIO GATE</text>
+  <text class="body" x="154" y="781">Nothing is subscribed, buffered, recorded or transcribed before keypad 1.</text>
+  <text class="body" x="154" y="800">Every live call in this repo so far is a labelled technical rehearsal with simulated staff — not restaurant validation.</text>
+  <text class="small" x="40" y="842">Ask the Kitchen · design direction from Juice (gen_a-o8g9XIqgyFlSSWP61OfXLm) · see docs/security.md, docs/proof.md and docs/validation.md</text>
+</svg>

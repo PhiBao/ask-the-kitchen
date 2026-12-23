@@ -9,11 +9,12 @@
 - **Convex deployment:** https://beaming-puma-807.convex.cloud
 - **Components:** none
 - **Partner stack:** convex, workos, firecrawl, treg, mastra, assemblyai
+- **Design direction:** Juice (`gen_a-o8g9XIqgyFlSSWP61OfXLm`, tryjuice.ai) for the review screen; extended across the app by hand. Juice is a design tool, not a Build Break partner claim.
 - **Convex features:** schema, indexes, queries, mutations, actions, internal functions, HTTP actions, scheduled functions, file storage, realtime queries
 - **Auth:** WorkOS
 - **AI models:** Token Factory `nvidia/Nemotron-3.5-Super-VL` via Mastra (OpenAI-compatible); optional `gemini-3.5-flash-lite` path if a Google key is configured
 - **Started:** 2026-12-23T03:40:00Z
-- **Last updated:** 2026-12-23T04:56:00Z
+- **Last updated:** 2026-12-23T06:50:00Z
 
 ## Partner evidence
 
@@ -22,7 +23,8 @@
 - **Treg:** branch identity lookup before menu reading (`convex/providers.ts`, `convex/model.ts`)
 - **Firecrawl:** registered menu URL scrape (`convex/providers.ts`)
 - **Mastra:** menu extraction and evidence alignment agents with structured output (`convex/model.ts`)
-- **AssemblyAI:** streaming STT and TTS in the consented call interview (`worker/transport.py`, `worker/interview.py`)
+- **AssemblyAI:** streaming STT and TTS in the consented call interview (`worker/transport.py:231,480-481`, `worker/interview.py`)
+- **Sentry (implemented, live receipt pending):** the React and worker allowlist sanitizers and init live in `src/monitor.ts:24-93` and `worker/server.py:37-108`; canary tests pass (`tests/privacy.test.ts`, `worker/tests/test_privacy.py`). No frontend DSN is configured and no external Sentry event has been confirmed received, so Sentry is not counted as proven partner evidence yet.
 - **Configured outside the repo, not claimed yet:** Photon provides the voice number and SIP trunk configured in LiveKit Cloud (`LIVEKIT_SIP_TRUNK_ID`), but no Photon SDK/API call exists in source yet. Sentry capture and the optional Google model fallback are not yet proven in code paths and are not listed in the partner stack.
 
 ## Log
@@ -71,3 +73,13 @@ Working browser flow: four-step new-check wizard (branch, photo or registered UR
 
 ### 2026-12-23 - 36c4916, b8c5d91
 End-to-end technical rehearsal on the labelled simulated branch (`rehearsal-kitchen`, founder phone via validation-only Twilio bridge; not a restaurant, not validation): menu URL read 10 dishes, owner approved one dish × two topics, consent keypad `1` accepted, two questions asked, both spoken answers captured as usable turns, audio uploaded (40.48 s WAV), evidence alignment produced two verbatim candidates, owner confirmed both in the browser with working audio playback/seek, and the check finished as `complete`. Rehearsal surfaced and fixed: long disclosure with callback number read aloud, consent-press timing, `CancelledError` skipping audio upload/end, watchdog reschedule, stale permits, keypad tone treated as an answer that shortened listening, and review never finalising stage. Documented in `docs/spike.md` and `docs/validation.md`; T14 real-restaurant validation remains blocked and not claimed.
+
+
+### 2026-12-23 - d886c87
+Rebuilt the frontend on the Juice design direction (`gen_a-o8g9XIqgyFlSSWP61OfXLm`): warm paper/ink palette, Tinos/Arimo self-hosted, masthead/footer, home returning state, 4-step wizard, check plan/call/review phases, real custom audio player, household page, proof page and standalone pass sheet. Fixed the bare left-aligned “Loading check…” state with a proper page loading panel. Added owner-only Called-Ahead Pass preview, fragment-token creation/read/revoke/rotation with hash-only storage; verified in browser create → second tab → revoke live disappearance.
+
+### 2026-12-23 - 931ab30
+Added household invite single-use/approval/remove/leave controls with fragment transport and tests; added public proof release gating (rehearsal branches can never publish), hash/snapshot-only storage, `/proof/<ref>` HTTP read, and a guest menu planner via `POST /preview` with exact registered URL, adult affirmation, keyed daily IP hash, 5/hour global and 8/day per-IP caps. Verified guest plan against the real registered Sweetgreen menu (10 dishes) in production.
+
+### 2026-12-23 - 6396ae8
+Added paired-slip favicon/PNG fallbacks and neutral metadata; Sentry allowlist monitor + worker sanitizer and canary tests; secured the validation-only `/twiml/forward` bridge behind a per-deployment key after finding it exposed the private number publicly; added Playwright public/mobile/pass/guest-planner/keyboard checks and recorded manual review and unknowns. Real-restaurant validation (T14) remains blocked; all live call evidence so far is the labelled simulated rehearsal.

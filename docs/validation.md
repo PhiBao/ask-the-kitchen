@@ -15,3 +15,12 @@
 ## Pilot threshold (not yet run)
 
 Per PRODUCT: five authorized production checks, all counted; pass requires ≥4 answered and ≥3 usable with zero misattributed claims, otherwise stop. Results will be recorded only as aggregated outcomes with spend reconciled; audio stays private.
+
+## Build continuation after the rehearsal (2026-12-23)
+
+No real venue authorization was available, so T14 remains **blocked**, not simulated as success. Building continued with clearly bounded substitutes:
+
+- Private pass flow exercised on the completed **rehearsal** check only, labelled as simulated staff and never publishable as proof (`convex/proof.ts` rejects rehearsal branches).
+- Guest planner smoke-tested against the real registered Sweetgreen public menu (Firecrawl + Mastra/Token Factory via `POST /preview`); questions only, no call.
+- No public proof was seeded or published. `/proof` shows “No calls published yet.” No diner or mentor feedback was collected; the only feedback was from the founder/builder and is recorded in `docs/demo.md`.
+- This is explicitly **not** a substitute for restaurant validation (TASKS T14 forbids substituting volunteers/simulated staff). It does not meet the 5-venue threshold.
