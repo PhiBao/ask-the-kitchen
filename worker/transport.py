@@ -87,6 +87,7 @@ class TransportSession:
     track: object | None = None
     participant_identity: str = ""
     room_name: str = ""
+    on_after_consent_dtmf: object | None = None
 
     async def close(self) -> None:
         try:
@@ -146,6 +147,11 @@ async def dial_and_wait_consent(
 
     def on_dtmf(dtmf) -> None:
         ident = dtmf.participant.identity if dtmf.participant else None
+        if gate.decision is not None:
+            hook = session.on_after_consent_dtmf
+            if hook is not None and (ident is None or ident == participant_identity):
+                hook(dtmf.digit)  # type: ignore[operator]
+            return
         result = gate.feed_digit(ident, dtmf.digit)
         if result is not None and not waiter.done():
             waiter.set_result(result)
@@ -210,3 +216,212 @@ async def _probe() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(asyncio.run(_probe()))
+
+
+class LiveInterviewIO:
+    """Post-consent audio/STT/TTS adapter over a LiveKit room.
+
+    Subscribes to the designated staff participant only, streams frames to a
+    bounded in-memory recorder and an AssemblyAI realtime STT stream, and
+    turns finalized transcripts into turn dicts for `Interview`.
+    """
+
+    def __init__(self, session: TransportSession, stt_client, tts, *, staff_identity: str):
+        from interview import PcmRecorder
+
+        self.session = session
+        self.room = session.room
+        self.source = session.source
+        self.tts = tts
+        self.stt_client = stt_client
+        self.staff_identity = staff_identity
+        self.recorder = PcmRecorder()
+        self.turns: asyncio.Queue = asyncio.Queue()
+        self.closed = asyncio.Event()
+        self.interview = None  # set by caller before start()
+        self._tasks: list[asyncio.Task] = []
+        self._stream = None
+        self._audio_done = asyncio.Event()
+        self.room.on("disconnected", self._on_disconnected)
+        self.room.on("track_published", self._on_track_published)
+        self.room.on("track_subscribed", self._on_track_subscribed)
+
+    def _on_disconnected(self, *args) -> None:
+        self.closed.set()
+
+    def _on_track_published(self, publication, participant) -> None:
+        from livekit import rtc
+
+        if participant is None or participant.identity != self.staff_identity:
+            return
+        if getattr(publication, "kind", None) == rtc.TrackKind.KIND_AUDIO and not publication.subscribed:
+            publication.set_subscribed(True)
+
+    def _on_track_subscribed(self, track, publication, participant) -> None:
+        from livekit import rtc
+
+        if participant is None or participant.identity != self.staff_identity:
+            return
+        if getattr(track, "kind", None) == rtc.TrackKind.KIND_AUDIO:
+            self._tasks.append(asyncio.create_task(self._consume_audio(track)))
+
+    async def _consume_audio(self, track) -> None:
+        from livekit import rtc
+
+        try:
+            stream = rtc.AudioStream(track, sample_rate=16000, num_channels=1)
+            async for event in stream:
+                frame = event.frame
+                pcm = bytes(frame.data)
+                if not pcm:
+                    continue
+                self.recorder.append(pcm)
+                if self._stream is not None:
+                    self._stream.push_frame(
+                        rtc.AudioFrame(data=pcm, sample_rate=16000, num_channels=1, samples_per_channel=len(pcm) // 2)
+                    )
+                if self.recorder.ended:
+                    break
+        except Exception:
+            self.closed.set()
+        finally:
+            self._audio_done.set()
+
+    async def _consume_stt(self) -> None:
+        from livekit.agents import stt as stt_mod
+
+        try:
+            async for event in self._stream:
+                if event.type == stt_mod.SpeechEventType.START_OF_SPEECH:
+                    if self.interview is not None:
+                        self.interview.state.on_speech_start(int(self.recorder.duration_ms))
+                elif event.type == stt_mod.SpeechEventType.FINAL_TRANSCRIPT:
+                    alt = event.alternatives[0] if event.alternatives else None
+                    text = (alt.text if alt else "") or ""
+                    if not text.strip():
+                        continue
+                    start_s = getattr(alt, "start_time", 0.0) or 0.0
+                    end_s = getattr(alt, "end_time", 0.0) or 0.0
+                    await self.turns.put(
+                        {
+                            "speaker": "staff",
+                            "text": text,
+                            "startMs": int(start_s * 1000) if start_s else int(self.recorder.duration_ms),
+                            "endMs": int(end_s * 1000) if end_s else int(self.recorder.duration_ms),
+                        }
+                    )
+        except Exception:
+            self.closed.set()
+
+    async def start(self) -> None:
+        from livekit import rtc
+
+        if self.recorder.ended:
+            return
+        self._stream = self.stt_client.stream()
+        self._tasks.append(asyncio.create_task(self._consume_audio_guard()))
+        self._tasks.append(asyncio.create_task(self._consume_stt()))
+        for participant in self.room.remote_participants.values():
+            if participant.identity != self.staff_identity:
+                continue
+            for publication in participant.track_publications.values():
+                if publication.kind == rtc.TrackKind.KIND_AUDIO:
+                    publication.set_subscribed(True)
+
+    async def _consume_audio_guard(self) -> None:
+        # Reuse the subscribed-track handler; if a track is already subscribed, consume it directly.
+        for participant in self.room.remote_participants.values():
+            if participant.identity != self.staff_identity:
+                continue
+            for publication in participant.track_publications.values():
+                track = getattr(publication, "track", None)
+                if track is not None:
+                    await self._consume_audio(track)
+
+    async def say(self, text: str) -> None:
+        await _say(self.source, self.tts, text)
+
+    async def recv_turn(self, timeout_s: float):
+        try:
+            return await asyncio.wait_for(self.turns.get(), timeout=timeout_s)
+        except asyncio.TimeoutError:
+            return None
+
+    async def stop_subscription(self) -> None:
+        from livekit import rtc
+
+        for participant in self.room.remote_participants.values():
+            if participant.identity != self.staff_identity:
+                continue
+            for publication in participant.track_publications.values():
+                try:
+                    if publication.kind == rtc.TrackKind.KIND_AUDIO:
+                        publication.set_subscribed(False)
+                except Exception:
+                    pass
+
+    async def close(self) -> None:
+        for task in self._tasks:
+            task.cancel()
+        for task in self._tasks:
+            try:
+                await task
+            except Exception:
+                pass
+        try:
+            if self._stream is not None:
+                await self._stream.aclose()
+        except Exception:
+            pass
+        self.recorder.finish()
+
+
+async def run_live_interview(session: TransportSession, questions: list[dict], emit, *, staff_identity: str):
+    """Wire AssemblyAI STT/TTS to the bounded interview after keypad consent."""
+    from livekit.plugins import assemblyai
+    from interview import Interview
+
+    api_key = os.environ["ASSEMBLYAI_API_KEY"]
+    stt_client = assemblyai.STT(api_key=api_key, model="assemblyai-stt-3-7-realtime-agent", sample_rate=16000)
+    tts = assemblyai.TTS(api_key=api_key, voice="aai-montgomery", sample_rate=24000)
+    io = LiveInterviewIO(session, stt_client, tts, staff_identity=staff_identity)
+    interview = Interview(
+        questions,
+        emit=emit,
+        say=io.say,
+        recv_turn=io.recv_turn,
+        clock=lambda: int(time.monotonic() * 1000),
+        closed_event=io.closed,
+    )
+    io.interview = interview
+    session.on_after_consent_dtmf = lambda digit: interview.withdraw() if digit == "9" else None
+    await io.start()
+    try:
+        reason = await interview.run()
+    finally:
+        await io.stop_subscription()
+        await io.close()
+        session.on_after_consent_dtmf = None
+    audio = None
+    if interview.state.status != "withdrawn":
+        audio = io.recorder.to_wav()
+    else:
+        io.recorder.clear()
+    return {
+        "reason": reason,
+        "wav": audio,
+        "turns": [
+            {
+                "questionId": t.question_id,
+                "speaker": t.speaker,
+                "text": t.final_text,
+                "startMs": t.start_ms,
+                "endMs": t.end_ms,
+                "usable": t.usable,
+                "reason": t.reason,
+            }
+            for t in interview.state.turns
+        ],
+        "answered": interview.state.answered,
+        "unanswered": interview.state.unanswered,
+    }
