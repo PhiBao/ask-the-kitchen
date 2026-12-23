@@ -1,0 +1,41 @@
+# Security review (T20)
+
+Scope: the deployed pilot at `https://ask-the-kitchen.vercel.app`, Convex prod `beaming-puma-807`, and the Fly worker `ask-the-kitchen-worker`. This is a self-review by the builder, not an external audit.
+
+## Telemetry isolation (Sentry)
+
+- `src/monitor.ts` initializes `@sentry/react` only when `VITE_SENTRY_DSN` exists. `beforeSend` passes every event through `sanitizeSentryEvent`: only `event_id`, rounded timestamp, fixed `level: "error"`, `platform`, allowlisted tags (`error_code`, `stage`, `build`, `operation`), allowlisted extra (`error_code`, `stage`, `build`, `duration_ms`) and a generic exception type survive. Message, request/URL/query, headers, cookies, user, breadcrumbs, contexts, stack frames, modules and SDK defaults are dropped. Breadcrumbs are disabled; traces and replay sample rates are `0`; `sendDefaultPII` is false. The `/p` pass route refuses telemetry before and inside `beforeSend`.
+- `worker/server.py` initializes Sentry only when `SENTRY_DSN` exists, with `before_send=sanitize_sentry_event`, `send_default_pii=False`, `traces_sample_rate=0`, `default_integrations=False`. Its sanitizer mirrors the allowlist (no message, request, URL, user, breadcrumbs, transcript, exception text). Worker call-failure logs print only `code=run_call_failed type=<ExceptionClass>` — never `str(exc)`.
+- Local canary proof: `tests/privacy.test.ts` and `worker/tests/test_privacy.py` inject a canary string into message, request, user, breadcrumbs, contexts, tags, extra, exception value and stack locals; the sanitized payload contains none of it and equals the allowlist shape. `tests/privacy.test.ts` also asserts the pass route has no storage/telemetry calls and the worker logs/Sentry config have no raw exception interpolation.
+- **Open proof item:** no `VITE_SENTRY_DSN` is configured on Vercel, so no frontend event has actually left the browser. The Fly worker has a `SENTRY_DSN` secret name, but we did not trigger a benign worker error or confirm receipt in a Sentry project. The sanitizer is proven locally; live "event received" evidence is still pending credentials/project confirmation and is not claimed.
+
+## Findings and fixes made in this pass
+
+1. **Validation bridge exposed the private forwarding number.** `GET /twiml/forward` returned TwiML containing `TWILIO_FORWARD_TO` to any caller. Fixed in `worker/server.py`: the route now returns 404 unless a per-deployment random `TWIML_FORWARD_KEY` query value matches in constant time. The Twilio voice webhook was updated to carry that key; the key is stored as a Fly secret, not in Git or docs. `worker/tests/test_privacy.py` proves missing/wrong keys fail closed.
+2. **Invite links were multi-use and unused by the UI.** `household.join` now marks the invite token used on the first request (single-use), pending requests expire and are checked on approval, and the UI consumes the fragment token, strips it from the URL, supports the sign-in round trip through `sessionStorage` only for the 15-minute invite, and shows pending/approval state. Removal/leave behaviour is covered in `tests/household.test.ts`.
+3. **Pass handling.** Tokens are 32 random bytes from Web Crypto, only SHA-256 hashes are stored, the raw token is returned once and held in component memory, the fragment is removed with `history.replaceState` before paint, and offline/popstate/pageshow/expiry clear the sheet. Public reads return `null` for unknown, revoked and expired tokens. Tests cover rotation, revocation, expiry and redaction (`tests/passes.test.ts`). `vercel.json` adds `X-Robots-Tag`/no-store/no-referrer for `/p`.
+4. **Rehearsal could never be published as proof.** `internal.proof.publish` rejects rehearsal branches, missing table-share permission, checks without a reviewed `staffSaid` quote, unknown fields and invalid expiry. Snapshots omit audio, transcripts, internal IDs and unreviewed conflict words (`tests/proof.test.ts`).
+5. **Guest planner hardening.** Only non-rehearsal branches with `menuUrl === publicSourceUrl` are public. `POST /preview` requires `adultConfirm: true`, the exact registered URL, the allowed origin when present, an 8 KB body cap, a keyed daily HMAC of the forwarded IP (never raw IP) and atomic caps of 5/hour global and 8/day per IP hash before the shared menu budget is reserved. No household/check rows are written; the browser builds questions locally (`tests/proof.test.ts`, `docs/proof.md`).
+6. **Review state finalisation and noise handling** (earlier rehearsal fixes): non-alphabetic keypad noise is ignored, overlap/noise keeps the listening window, review finalises only when no candidate remains, and watchdog jobs reschedule rather than stranding calls.
+
+## AuthZ, injection and file trust
+
+- Household membership is derived from the authenticated WorkOS subject and rechecked in every query/mutation; owner-only actions: approve call, review audio/evidence, create/revoke pass, invite/approve/remove members, delete household, delete sets allowed for members. Editors receive no unreviewed turns, no audio, no approval or pass controls.
+- Inputs: dish labels are length-capped and reject URLs/control characters (`sanitizeLabel`); targets are validated against the fixed domain; URL menus are read only from the registered branch URL via server-side Firecrawl, never from user free text; menu photos are limited to JPEG/PNG/WebP, resized client-side to ≤2048 px and ≤3 MB, and MIME-sniffed again in the provider action. Model output is treated as untrusted structured data, not executed.
+- HTTP surfaces: worker endpoints require HMAC signatures with nonce replay protection; Convex worker routes use the same shared-secret signature scheme and body limits; media routes verify WorkOS JWTs per fetch and owner-only audio; proof HTTP returns only stored reviewed snapshots; no raw HTML rendering (`dangerouslySetInnerHTML` is not used).
+- CSP: frames denied, referrer `no-referrer`, `nosniff`, `no-store`, no `unsafe-eval`; fonts are self-hosted via `@fontsource` packages; connect-src limited to Convex/WorkOS/Sentry domains.
+
+## Cost, race and deletion checks
+
+- One global worker slot (`SingleCallGate`), one job claim transaction with lease/watchdog, one pass active at a time (rotation revokes prior), atomic menu/call budget counters, atomic guest reservation caps, grant consumed exactly once at claim. No automatic redial on failure.
+- Retention sweep (5-minute cron) expires drafts (24h), removes photos/audio (24h after end), deletes checks (7 days), revokes passes/releases, drains the storage deletion queue with bounded backoff, and reaps expired nonces/invites/requests/guest counters. Home deletion cascades checks, storage, sets, requests, invites, permits, members and revokes passes/releases. Withdrawal/refusal wipes captured audio in the worker before upload and suppresses the number where configured.
+- `pnpm audit --prod`: **No known vulnerabilities found** at review time. Python dependencies are pinned in `worker/requirements.txt`.
+- Known pilot trade-offs: (a) AuthKit runs with `devMode` first-party refresh-token storage so the pilot session survives reloads in the browser; this is not the production cookie posture and must be reviewed before a broader launch; (b) the Twilio validation bridge and its key are operational rehearsal infrastructure, not a product dependency; (c) no external penetration test has been run.
+
+## Incident response (pilot)
+
+1. Disable calling: set `PILOT_ENABLED=false` on Convex prod (immediate block in authorize and menus), and revoke rehearsal grants (`pilot:revokeGrant`).
+2. Stop the worker: `fly scale count 0 -a ask-the-kitchen-worker` (or revoke its Convex secret); rotate `TWIML_FORWARD_KEY` or remove the Twilio voice webhook.
+3. Contain data: revoke all passes/releases for affected checks using internal mutations/cleanup; delete affected checks/homes via owner/delete mutations; suppress a number if requested.
+4. Rotate secrets: WorkOS, Convex, worker shared secret, Firecrawl, Token Factory, Treg, Twilio, Sentry DSN; never paste values in logs or issues.
+5. Preserve only the minimum records required by the founder's response plan; purge remaining storage via cleanup queue; notify the founder and any affected participant promptly.

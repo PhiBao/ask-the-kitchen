@@ -278,6 +278,20 @@ http.route({
   }),
 });
 
+
+async function hmacSha256Hex(secret: string, message: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    enc.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, enc.encode(message));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function previewCors(origin: string | null, allowed: string | undefined): Record<string, string> {
   const headers: Record<string, string> = {};
   if (origin && allowed && origin === allowed) {
@@ -333,7 +347,7 @@ http.route({
       || "";
     const secret = (env as any).PREVIEW_HMAC_SECRET || (env as any).WORKER_SHARED_SECRET || "guest-preview";
     const day = Math.floor(Date.now() / 86_400_000);
-    const ipHash = ip ? await sha256Hex(`${day}:${ip}:${secret}`) : undefined;
+    const ipHash = ip ? await hmacSha256Hex(secret, `${day}:${ip}`) : undefined;
     const result: any = await ctx.runAction(internal.menus.previewGuest, {
       branchSlug: payload.branchSlug,
       url: payload.url,

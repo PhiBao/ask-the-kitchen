@@ -19,11 +19,15 @@ import { Privacy } from "./Privacy";
 import { HouseholdPage } from "./Household";
 import { ProofPage } from "./Proof";
 import { PassPage } from "./Pass";
+import { initMonitor, reportError } from "./monitor";
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidCatch() {
+    reportError("render", { stage: "app" });
   }
   render() {
     if (this.state.failed) {
@@ -191,6 +195,8 @@ if (client && workosClientId) {
 } else {
   app = <MissingConfig />;
 }
+
+initMonitor();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>{app}</React.StrictMode>,

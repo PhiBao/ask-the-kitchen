@@ -7,6 +7,7 @@ gates.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
 from typing import Any
@@ -22,6 +23,90 @@ MAX_BODY_BYTES = 64 * 1024
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 nonces = control.NonceCache()
 gate = control.SingleCallGate()
+
+_ALLOWED_TAGS = ("error_code", "stage", "build", "operation")
+_ALLOWED_EXTRA = ("error_code", "stage", "build", "duration_ms")
+
+
+def _short(value: Any, limit: int = 80) -> str | None:
+    if isinstance(value, str) and value:
+        return value[:limit]
+    return None
+
+
+def sanitize_sentry_event(event: dict[str, Any], hint: Any = None) -> dict[str, Any]:
+    """Allowlist-only Sentry event: no messages, URLs, request, user, breadcrumbs or transcript."""
+    if not isinstance(event, dict):
+        return {}
+    tags: dict[str, str] = {}
+    raw_tags = event.get("tags") if isinstance(event.get("tags"), dict) else {}
+    for key in _ALLOWED_TAGS:
+        value = _short(raw_tags.get(key))
+        if value:
+            tags[key] = value
+    extra_in = event.get("extra") if isinstance(event.get("extra"), dict) else {}
+    extra: dict[str, Any] = {}
+    for key in _ALLOWED_EXTRA:
+        if key == "duration_ms":
+            value = extra_in.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                extra[key] = max(0, int(value))
+        else:
+            value = _short(extra_in.get(key))
+            if value:
+                extra[key] = value
+    clean: dict[str, Any] = {
+        "level": "error",
+        "platform": "python",
+        "tags": tags,
+        "extra": extra,
+    }
+    exception = event.get("exception") if isinstance(event.get("exception"), dict) else None
+    if exception and isinstance(exception.get("values"), list) and exception["values"]:
+        first = exception["values"][0] if isinstance(exception["values"][0], dict) else {}
+        clean["exception"] = {
+            "values": [{
+                "type": _short(first.get("type")) or "WorkerError",
+                "value": f"error_code={extra['error_code']}" if extra.get("error_code") else "worker_error",
+            }]
+        }
+    return clean
+
+
+def _init_sentry() -> None:
+    dsn = os.environ.get("SENTRY_DSN", "").strip()
+    if not dsn:
+        return
+    try:
+        import sentry_sdk
+
+        sentry_sdk.init(
+            dsn=dsn,
+            traces_sample_rate=0,
+            send_default_pii=False,
+            before_send=sanitize_sentry_event,
+            default_integrations=False,
+        )
+    except Exception:
+        pass
+
+
+def _capture_worker_error(code: str, stage: str) -> None:
+    try:
+        import sentry_sdk
+
+        with sentry_sdk.isolation_scope() as scope:
+            scope.set_tag("error_code", code)
+            scope.set_tag("stage", stage)
+            scope.set_extra("error_code", code)
+            scope.set_extra("stage", stage)
+            sentry_sdk.capture_exception(RuntimeError("worker_error"))
+    except Exception:
+        pass
+
+
+_init_sentry()
+
 
 
 def _json(status: int, payload: dict[str, Any]) -> JSONResponse:
@@ -52,16 +137,20 @@ def _validate_attempt(payload: Any) -> dict[str, Any] | None:
 
 
 @app.get("/twiml/forward")
-async def twiml_forward() -> Response:
+async def twiml_forward(key: str = "") -> Response:
     """Validation-only TwiML bridge: forwards to the founder's own phone.
 
-    Used solely for technical rehearsals; not a product dependency. Fails
-    closed if no valid forwarding number is configured.
+    Used solely for technical rehearsals; not a product dependency. The route
+    fails closed unless the per-deployment random query key matches; without
+    that gate a public GET would reveal the private forwarding number.
     """
     import re
     from xml.sax.saxutils import escape
 
+    expected = os.environ.get("TWIML_FORWARD_KEY", "").strip()
     target = os.environ.get("TWILIO_FORWARD_TO", "").strip()
+    if not expected or not key or not hmac.compare_digest(key, expected):
+        return Response(status_code=404)
     if not re.fullmatch(r"\+\d{8,15}", target):
         return Response(status_code=503)
     xml = (
@@ -105,7 +194,9 @@ async def _run_call_safe(attempt: dict[str, Any]) -> None:
     try:
         await run_call(attempt)
     except Exception as exc:
-        print(f"atk: run_call failed {type(exc).__name__}: {str(exc)[:160]}", flush=True)
+        # Never log exception text or call content; only the exception class and a fixed code.
+        print(f"atk: run_call failed code=run_call_failed type={type(exc).__name__}", flush=True)
+        _capture_worker_error("run_call_failed", "call")
         try:
             st = await _convex_post("/worker/status", {"attemptId": attempt["attemptId"]})
             next_seq = int(st.get("lastSeq", 0)) + 1

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAction, useMutation, useQuery } from "convex/react";
+import { useAction, useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Link, useParams } from "react-router";
 import { Copy, Share2, Shield, Volume2, X } from "lucide-react";
 import { api } from "../convex/_generated/api";
@@ -9,6 +9,7 @@ import { CONSENT_PROMPT } from "../shared/questions";
 import { AudioReview, fmt } from "./Audio";
 import { CheckRow, LoadingPage, PhaseLine, phaseLabel } from "./Sheet";
 import { PassView, formatWhen, type PassData } from "./Pass";
+import { SignInButton } from "./Auth";
 
 const ERROR_TEXT: Record<string, string> = {
   forbidden: "Calling is not enabled: this pilot needs the founder-permitted operator, an active written grant and an open scheduled slot.",
@@ -52,7 +53,8 @@ function passReasonText(reason: string | null | undefined): string {
 
 export function CheckPage() {
   const { id } = useParams();
-  const check = useQuery(api.checks.get, id ? { id: id as Id<"checks"> } : "skip");
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
+  const check = useQuery(api.checks.get, id && isAuthenticated ? { id: id as Id<"checks"> } : "skip");
   const permits = useQuery(api.pilot.myPermit, check && check.isOwner ? { home: check.homeId } : "skip");
   const passPreview = useQuery(
     api.passes.preview,
@@ -108,6 +110,21 @@ export function CheckPage() {
           <p className="eyebrow">Check</p>
           <h1 className="page-title">No check was selected.</h1>
           <p className="lead"><Link to="/new">Start a new check</Link>.</p>
+        </section>
+      </div>
+    );
+  }
+  if (authLoading) {
+    return <LoadingPage eyebrow="Check" title="Checking sign-in…">Opening your private question sheet.</LoadingPage>;
+  }
+  if (!isAuthenticated) {
+    return (
+      <div className="sheet page-frame">
+        <section className="panel state-panel">
+          <p className="eyebrow">Check</p>
+          <h1 className="page-title">Sign in to open this check.</h1>
+          <p className="lead">Checks are private to a household. Sign in with the account that owns or collaborates on this question sheet.</p>
+          <div className="actions"><SignInButton label="Sign in" /></div>
         </section>
       </div>
     );
