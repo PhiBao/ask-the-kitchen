@@ -24,7 +24,7 @@ Private routes (`/check/:id` signed in, owner review, pass creation) require the
 - Scanned tracked working-tree files and full git history against all non-empty values from local env files and against token-like patterns; results are summarized without values.
 - Tracked env files: only `.env.example` (names only). `.env.local` and bridge key files are ignored/untracked.
 - No audio, photos, pass tokens, invite tokens, API keys, refresh tokens or raw transcripts are committed. The rehearsal check and pass live only in Convex; docs record only sanitized timings/IDs and simulated-staff labels.
-- Secret scan log (2026-12-23): 99 tracked files and the full git history (`git log -p --all`, ~777k chars) were scanned against current env values without printing them: **0 tracked-file hits, 0 history hits**. Token-like pattern scan matched only false positives (`task-specific` in docs, `ask-the-kitchen` in `worker/fly.toml`). Only `.env.example` is tracked.
+- Secret scan log (2026-12-23): 102 tracked files and the full git history (`git log -p --all`, ~819k chars) were scanned against current env values without printing them: **0 tracked-file hits, 0 history hits**. Token-like pattern scan matched only false positives (`task-specific` in docs, `ask-the-kitchen` in `worker/fly.toml`). Only `.env.example` is tracked.
 
 ## Build / deploy state
 
