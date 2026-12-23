@@ -1,28 +1,50 @@
+/* Design system carried from the Juice direction for Ask the Kitchen. */
 :root {
-  --paper: #faf6ed;
-  --sheet: #fffdf8;
-  --ink: #211e1b;
-  --ink-2: #59534d;
-  --rule: #d6cdbe;
-  --edge: #81776d;
-  --blue: #233f91;
-  --blue-pressed: #162a68;
-  --blue-wash: #e9eefc;
-  --ochre: #774008;
-  --ochre-wash: #fff0d1;
-  --brick: #922e24;
-  --brick-wash: #fceae5;
-  --serif: "Fraunces Variable", Georgia, serif;
-  --sans: "Source Sans 3 Variable", system-ui, sans-serif;
-}
-* { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); }
-body { font-size: 17px; line-height: 1.5; }
-button, input, select, textarea { font: inherit; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
-}
-@media (forced-colors: active) {
-  * { forced-color-adjust: none; }
+  --paper: #f3f1ef;
+  --card: #f9f8f6;
+  --header-band: #f6f5f3;
+  --dish-frame: #f7f6f4;
+  --question-band: #f5f4f1;
+  --index-rail: #f2f1ef;
+  --footer-band: #f1efed;
+  --pass-meta: #f2f1ee;
+  --share-field: #f3f2ef;
+
+  --ink: #252420;
+  --ink-strong: #222222;
+  --muted: #777771;
+  --muted-secondary: #777777;
+  --muted-heading: #666666;
+  --muted-nav: #787771;
+  --muted-meta: #888888;
+
+  --rule-masthead: #e7e4df;
+  --rule-header: #e8e5e0;
+  --rule-section: #e6e4df;
+  --rule-group: #e8e6e2;
+  --rule-card: #dddddd;
+  --rule-listen: #aaaaaa;
+  --rule-transcript: #e5e2de;
+  --rule-field: #e4e2de;
+  --rule-footer: #e5e3df;
+  --border-btn: #d7d5d0;
+  --border-card: #d9d7d3;
+
+  --crimson: #d93829;
+  --brick: #a52a1f;
+  --brick-wash: #fbece9;
+  --ochre: #7a4a10;
+  --ochre-wash: #f7edd9;
+  --focus: #3b82f6;
+
+  --shadow-card: 0 1px 3px rgba(37, 36, 32, 0.05);
+  --shadow-notice: 0 1px 2px rgba(37, 36, 32, 0.04);
+  --shadow-dish: 0 1px 4px rgba(37, 36, 32, 0.07);
+
+  --serif: "Tinos", Georgia, "Times New Roman", serif;
+  --sans: "Arimo", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --sans-fallback: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  --sheet-max: 1200px;
+  --sheet-pad: 36px;
 }

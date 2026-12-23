@@ -20,6 +20,12 @@ importers:
       '@fontsource-variable/source-sans-3':
         specifier: ^5.0.0
         version: 5.3.2
+      '@fontsource/arimo':
+        specifier: 5.3.1
+        version: 5.3.1
+      '@fontsource/tinos':
+        specifier: 5.3.1
+        version: 5.3.1
       '@mastra/core':
         specifier: ^1.0.0
         version: 1.91.0(ai@7.1.17(zod@4.6.7))(zod@4.6.7)
@@ -339,6 +345,12 @@ packages:
 
   '@fontsource-variable/source-sans-3@5.3.2':
     resolution: {integrity: sha512-G1t3yt64PlbNXspYNxXe3chh/cv6K1gTOmV36MCaDkmfTyNOaUB7Aqhs/ceUlOxIDvn1rOpwV2eViE/ke+F+Gw==}
+
+  '@fontsource/arimo@5.3.1':
+    resolution: {integrity: sha512-lmRWOGRXT8x7GdxZF0OGdxVNyRdwhXWn9ovwkW5qiFacvBSbNqOdvdyaZU7T4OtTNEBctjoowK49ZNoyqWsOMA==}
+
+  '@fontsource/tinos@5.3.1':
+    resolution: {integrity: sha512-bXnM8Sg4+g2ooAqgxq4MJOypjiYuI0vxNUFdw1pMXHDrAynqwDi+oaRRGDMbe0FidsGO51dg65LqhLXsNngdAA==}
 
   '@isaacs/ttlcache@2.1.5':
     resolution: {integrity: sha512-VwGZqqjAWPICTmxUZnbpEfO60LhPWzquik+bmyXGY7pYRn6diEvCI5i6Ca+J6o2y4vS73HrpuMTo2dOvUevH8w==}
@@ -1618,6 +1630,10 @@ snapshots:
   '@fontsource-variable/fraunces@5.3.2': {}
 
   '@fontsource-variable/source-sans-3@5.3.2': {}
+
+  '@fontsource/arimo@5.3.1': {}
+
+  '@fontsource/tinos@5.3.1': {}
 
   '@isaacs/ttlcache@2.1.5': {}
 

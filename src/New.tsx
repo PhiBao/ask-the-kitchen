@@ -5,7 +5,7 @@ import { useAuth } from "@workos-inc/authkit-react";
 import { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { TARGETS, TARGET_LABELS, type Target } from "../shared/domain";
-import { CheckRow, Field, Sheet } from "./Sheet";
+import { CheckRow } from "./Sheet";
 import { ConsentForm } from "./Household";
 
 const ERROR_TEXT: Record<string, string> = {
@@ -205,197 +205,244 @@ export function NewCheck() {
           : step === 4 && targets.length === 0
             ? "Choose 1 to 3 topics to continue."
             : "";
+  const chosenLabels = menu.filter((m: any) => chosen.includes(m.id)).map((m: any) => m.label);
+  const topicLabels = targets.map((t) => TARGET_LABELS[t]);
 
   return (
-    <div className="page">
-      <p className="eyebrow">New check</p>
-      <h1 className="page-title">Make one question sheet</h1>
-      {!user ? (
-        <p className="notice">
-          You are not signed in. <button type="button" className="btn-link" onClick={() => void signIn()}>Sign in</button> to choose a participating restaurant and keep private drafts.
-        </p>
-      ) : null}
-      {error ? <p className="error" role="alert">{error}</p> : null}
+    <main className="sheet page-frame">
+      <header className="wizard-head">
+        <p className="eyebrow">New check</p>
+        <h1 className="page-title">Make one question sheet</h1>
+        <p className="lead">Choose a branch, bring its menu, confirm the dishes and pick the topics. Nothing is called until you approve the exact questions.</p>
+        {!user ? (
+          <p className="notice">
+            You are not signed in. <button type="button" className="btn-link" onClick={() => void signIn()}>Sign in</button> to choose a participating restaurant and keep private drafts.
+          </p>
+        ) : null}
+        {error ? <p className="error" role="alert">{error}</p> : null}
+        {!(user && household === null) ? (
+          <>
+            <div className="steps" aria-hidden="true">
+              {[1, 2, 3, 4].map((n) => <span key={n} className={`step-seg${n <= step ? " is-done" : ""}`} />)}
+            </div>
+            <p className="step" style={{ marginTop: 8 }}>Step {step} of 4</p>
+          </>
+        ) : null}
+      </header>
 
       {user && household === null ? (
         <ConsentForm />
       ) : (
-      <>
-      <p className="step">Step {step} of 4</p>
+        <div className="wizard-grid">
+          <div>
+            {step === 1 ? (
+              <section className="panel wizard-panel">
+                <h2 className="section-title">Find a participating restaurant</h2>
+                <p className="lead" style={{ marginBottom: 14 }}>
+                  Pick the exact branch. Only branches listed here can be prepared; calling requires a separate founder-granted time slot and is never automatic.
+                </p>
+                {branches === undefined ? <p className="hint" role="status">Loading participating locations…</p> : null}
+                {branches && branches.length === 0 ? (
+                  <p className="hint">No participating location found yet. <Link className="btn-link" to="/proof">Try a menu without calling</Link>.</p>
+                ) : null}
+                <ul className="plain-list" style={{ gap: 10 }}>
+                  {branches?.map((b: any) => (
+                    <li key={b.slug} style={{ padding: 0, borderBottom: "none" }}>
+                      <button
+                        type="button"
+                        className={`option-row${branchSlug === b.slug ? " is-selected" : ""}`}
+                        aria-pressed={branchSlug === b.slug}
+                        onClick={() => setBranchSlug(b.slug)}
+                      >
+                        <strong>{b.name}</strong>
+                        <span>{b.address}</span>
+                        <span className="hint">
+                          {b.isRehearsal
+                            ? "Technical rehearsal · simulated staff — not a restaurant"
+                            : b.callable
+                              ? "Calling slot open now (authorization required)"
+                              : "Menu planning only · calling not authorized for this branch"}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <div className="actions-between">
+                  <span className="hint">{branchSlug ? "Branch selected." : "Select a branch to continue."}</span>
+                  <button type="button" className="btn-primary" disabled={!branchSlug || busy || !user} onClick={() => void begin(branchSlug)}>
+                    {busy ? "Opening check…" : "Continue"}
+                  </button>
+                </div>
+              </section>
+            ) : null}
 
-      {step === 1 ? (
-        <Sheet title="Choose a participating restaurant">
-          <h2 className="section-title">Find a participating restaurant</h2>
-          <p className="lead">
-            Pick the exact branch. Only branches listed here can be prepared; calling requires a separate founder-granted time slot and is never automatic.
-          </p>
-          {branches === undefined ? <p role="status">Loading participating locations…</p> : null}
-          {branches && branches.length === 0 ? (
-            <p>No participating location found yet. <Link to="/proof">Try a menu without calling</Link>.</p>
-          ) : null}
-          <ul className="plain-list">
-            {branches?.map((b) => (
-              <li key={b.slug}>
-                <button
-                  type="button"
-                  className={`option-row${branchSlug === b.slug ? " is-selected" : ""}`}
-                  aria-pressed={branchSlug === b.slug}
-                  onClick={() => setBranchSlug(b.slug)}
-                >
-                  <strong>{b.name}</strong>
-                  <span>{b.address}</span>
-                  <span className="hint">
-                    {(b as any).isRehearsal
-                      ? "Technical rehearsal · simulated staff — not a restaurant"
-                      : b.callable
-                        ? "Calling slot open now (authorization required)"
-                        : "Menu planning only · calling not authorized for this branch"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="actions">
-            <button type="button" className="btn-primary" disabled={!branchSlug || busy || !user} onClick={() => void begin(branchSlug)}>
-              {busy ? "Opening check…" : "Continue"}
-            </button>
-          </div>
-        </Sheet>
-      ) : null}
-
-      {step === 2 ? (
-        <Sheet title="Bring the menu">
-          <h2 className="section-title">Bring the menu for {branch?.name}</h2>
-          <p className="lead">{branch?.address}</p>
-          <Field label="Menu source">
-            <div className="radio-row">
-              <label><input type="radio" name="source" checked={sourceKind === "photo"} onChange={() => setSourceKind("photo")} /> Menu photo</label>
-              <label><input type="radio" name="source" checked={sourceKind === "url"} onChange={() => setSourceKind("url")} disabled={!branch?.hasMenuUrl} /> Menu URL {branch?.hasMenuUrl ? "" : "(none registered)"}</label>
-            </div>
-          </Field>
-          {sourceKind === "photo" ? (
-            <div className="field">
-              <label className="field-label" htmlFor="menu-photo">Choose a menu photo (JPEG, PNG or WebP up to 3 MB after resizing)</label>
-              <input id="menu-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => void onPhoto(e.target.files?.[0] ?? null)} />
-              {previewUrl ? (
-                <figure className="preview">
-                  <img src={previewUrl} alt="Selected menu preview" />
-                  <figcaption className="hint">Preview resized to at most 2048px.</figcaption>
-                </figure>
-              ) : null}
-            </div>
-          ) : (
-            <div className="field">
-              <p>Registered menu URL: <code>{branch?.menuUrl ?? "none"}</code></p>
-              <button type="button" className="btn-primary" disabled={busy || readState === "reading"} onClick={() => void onUrlSource()}>
-                {readState === "reading" ? "Fetching and reading…" : "Fetch and read the menu"}
-              </button>
-            </div>
-          )}
-          {readState === "reading" ? <p role="status">Reading the menu…</p> : null}
-          {menu.length > 0 ? (
-            <p className="notice">Read {menu.length} dishes. <button type="button" className="btn-primary" onClick={() => setStep(3)}>Continue to dishes</button></p>
-          ) : null}
-          <div className="actions">
-            <button type="button" className="btn-link" onClick={() => setStep(1)}>Back</button>
-            <button type="button" className="btn-primary" disabled={!canStep3} onClick={() => setStep(3)}>Continue</button>
-          </div>
-          {!canStep3 ? <p className="hint">Continue becomes available after a menu is read.</p> : null}
-        </Sheet>
-      ) : null}
-
-      {step === 3 && check ? (
-        <Sheet title="Which dishes should we ask about?">
-          <h2 className="section-title">Which dishes should we ask about?</h2>
-          <p className="hint">{chosen.length} of 3 selected. Choose 1 to 3 dishes, and tick “Name matches the menu” for each.</p>
-          <ul className="plain-list">
-            {menu.map((m, idx) => {
-              const isChosen = chosen.includes(m.id);
-              const isConfirmed = confirmed.includes(m.id);
-              return (
-                <li key={m.id} className="dish-row">
-                  <span className="margin-number">{String(idx + 1).padStart(2, "0")}</span>
-                  <div>
-                    <CheckRow
-                      label={m.label}
-                      detail={m.snippet}
-                      checked={isChosen}
-                      disabled={!isChosen && chosen.length >= 3}
-                      onChange={(next) => {
-                        setChosen((xs) => (next ? [...xs, m.id] : xs.filter((x) => x !== m.id)));
-                        if (!next) setConfirmed((xs) => xs.filter((x) => x !== m.id));
-                      }}
-                    />
-                    {isChosen ? (
-                      <CheckRow
-                        label="Name matches the menu"
-                        checked={isConfirmed}
-                        onChange={(next) => setConfirmed((xs) => (next ? [...xs, m.id] : xs.filter((x) => x !== m.id)))}
-                      />
+            {step === 2 ? (
+              <section className="panel wizard-panel">
+                <h2 className="section-title">Bring the menu for {branch?.name}</h2>
+                <p className="lead" style={{ marginBottom: 12 }}>{branch?.address}</p>
+                <div className="field">
+                  <span className="field-label">Menu source</span>
+                  <div className="radio-row">
+                    <label><input type="radio" name="source" checked={sourceKind === "photo"} onChange={() => setSourceKind("photo")} /> Menu photo</label>
+                    <label><input type="radio" name="source" checked={sourceKind === "url"} onChange={() => setSourceKind("url")} disabled={!branch?.hasMenuUrl} /> Menu URL {branch?.hasMenuUrl ? "" : "(none registered)"}</label>
+                  </div>
+                </div>
+                {sourceKind === "photo" ? (
+                  <div className="field">
+                    <label className="field-label" htmlFor="menu-photo">Choose a menu photo (JPEG, PNG or WebP up to 3 MB after resizing)</label>
+                    <input id="menu-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(e) => void onPhoto(e.target.files?.[0] ?? null)} />
+                    {previewUrl ? (
+                      <figure className="preview">
+                        <img src={previewUrl} alt="Selected menu preview" />
+                        <figcaption className="hint">Preview resized to at most 2048px.</figcaption>
+                      </figure>
                     ) : null}
                   </div>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="actions">
-            <button type="button" className="btn-link" onClick={() => setStep(2)}>Back</button>
-            <button type="button" className="btn-primary" disabled={!canStep4} onClick={() => setStep(4)}>Continue</button>
-          </div>
-          {disabledReason ? <p className="hint">{disabledReason}</p> : null}
-        </Sheet>
-      ) : null}
-
-      {step === 4 && check ? (
-        <Sheet title="What should we ask about?">
-          <h2 className="section-title">What should we ask about?</h2>
-          {household && household.sets.length > 0 ? (
-            <div className="field">
-              <p className="field-label">Saved profiles</p>
-              <ul className="plain-list">
-                {household.sets.map((s) => (
-                  <li key={s.slot}>
-                    <button type="button" className="btn-link" onClick={() => setTargets(s.targets as Target[])}>
-                      Use Set {s.slot}: {s.targets.map((t) => TARGET_LABELS[t as Target]).join(", ")}
+                ) : (
+                  <div className="field">
+                    <p className="hint">Registered menu URL</p>
+                    <p><code>{branch?.menuUrl ?? "none"}</code></p>
+                    <button type="button" className="btn-outline" disabled={busy || readState === "reading"} onClick={() => void onUrlSource()}>
+                      {readState === "reading" ? "Fetching and reading…" : "Fetch and read the menu"}
                     </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-          <fieldset className="fieldset">
-            <legend className="field-label">Topics (choose 1 to 3)</legend>
-            {TOP_NINE.map((t) => (
-              <CheckRow key={t} label={TARGET_LABELS[t]} checked={targets.includes(t)} disabled={!targets.includes(t) && targets.length >= 3} onChange={(on) => toggleTarget(t, on)} />
-            ))}
-          </fieldset>
-          <fieldset className="fieldset">
-            <legend className="field-label">Additional topic</legend>
-            <CheckRow label={TARGET_LABELS.gluten} detail="Gluten is not the same as wheat and is not substituted automatically." checked={targets.includes("gluten")} disabled={!targets.includes("gluten") && targets.length >= 3} onChange={(on) => toggleTarget("gluten", on)} />
-          </fieldset>
-          <p className="hint">The caller says only the selected topics and dish questions aloud — never a profile label, identity or medical history.</p>
-          {household ? (
-            <div className="field">
-              <label className="field-label" htmlFor="save-as">Optional: save these topics as a household profile</label>
-              <select id="save-as" value={saveAs} onChange={(e) => setSaveAs(e.target.value === "" ? "" : Number(e.target.value))}>
-                <option value="">Do not save</option>
-                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>Set {n}</option>)}
-              </select>
-              {savedNote ? <p className="hint">{savedNote}</p> : null}
-            </div>
-          ) : null}
-          <div className="actions">
-            <button type="button" className="btn-link" onClick={() => setStep(3)}>Back</button>
-            <button type="button" className="btn-primary" disabled={busy || targets.length < 1} onClick={() => void submitPlan()}>
-              {busy ? "Preparing questions…" : "Review questions"}
-            </button>
+                  </div>
+                )}
+                {readState === "reading" ? <p className="hint" role="status" style={{ marginTop: 10 }}>Reading the menu…</p> : null}
+                {menu.length > 0 ? (
+                  <div className="menu-read-state">
+                    <p>Read {menu.length} dishes.</p>
+                    <button type="button" className="btn-outline" onClick={() => setStep(3)}>Continue to dishes</button>
+                  </div>
+                ) : null}
+                <div className="actions-between">
+                  <button type="button" className="btn-link" onClick={() => setStep(1)}>Back</button>
+                  <button type="button" className="btn-primary" disabled={!canStep3} onClick={() => setStep(3)}>Continue</button>
+                </div>
+                {!canStep3 ? <p className="hint" style={{ marginTop: 8 }}>Continue becomes available after a menu is read.</p> : null}
+              </section>
+            ) : null}
+
+            {step === 3 && check ? (
+              <section className="panel wizard-panel">
+                <h2 className="section-title">Which dishes should we ask about?</h2>
+                <p className="hint">{chosen.length} of 3 selected. Choose 1 to 3 dishes, and tick “Name matches the menu” for each.</p>
+                <ul style={{ listStyle: "none", margin: "12px 0 0", padding: 0 }}>
+                  {menu.map((m: any, idx: number) => {
+                    const isChosen = chosen.includes(m.id);
+                    const isConfirmed = confirmed.includes(m.id);
+                    return (
+                      <li key={m.id} className="dish-row">
+                        <span className="margin-number">{String(idx + 1).padStart(2, "0")}</span>
+                        <div>
+                          <CheckRow
+                            label={m.label}
+                            detail={m.snippet}
+                            checked={isChosen}
+                            disabled={!isChosen && chosen.length >= 3}
+                            onChange={(next) => {
+                              setChosen((xs) => (next ? [...xs, m.id] : xs.filter((x) => x !== m.id)));
+                              if (!next) setConfirmed((xs) => xs.filter((x) => x !== m.id));
+                            }}
+                          />
+                          {isChosen ? (
+                            <CheckRow
+                              label="Name matches the menu"
+                              checked={isConfirmed}
+                              onChange={(next) => setConfirmed((xs) => (next ? [...xs, m.id] : xs.filter((x) => x !== m.id)))}
+                            />
+                          ) : null}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <div className="actions-between">
+                  <button type="button" className="btn-link" onClick={() => setStep(2)}>Back</button>
+                  <button type="button" className="btn-primary" disabled={!canStep4} onClick={() => setStep(4)}>Continue</button>
+                </div>
+                {disabledReason ? <p className="hint" style={{ marginTop: 8 }}>{disabledReason}</p> : null}
+              </section>
+            ) : null}
+
+            {step === 4 && check ? (
+              <section className="panel wizard-panel">
+                <h2 className="section-title">What should we ask about?</h2>
+                {household && household.sets.length > 0 ? (
+                  <div className="field">
+                    <p className="field-label">Saved profiles</p>
+                    <ul className="plain-list">
+                      {household.sets.map((s: any) => (
+                        <li key={s.slot}>
+                          <button type="button" className="btn-link" onClick={() => setTargets(s.targets as Target[])}>
+                            Use Set {s.slot}: {s.targets.map((t: string) => TARGET_LABELS[t as Target]).join(", ")}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+                <fieldset className="fieldset">
+                  <legend className="field-label">Topics (choose 1 to 3)</legend>
+                  <div className="topic-grid">
+                    {TOP_NINE.map((t) => (
+                      <CheckRow key={t} label={TARGET_LABELS[t]} checked={targets.includes(t)} disabled={!targets.includes(t) && targets.length >= 3} onChange={(on) => toggleTarget(t, on)} />
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset className="fieldset">
+                  <legend className="field-label">Additional topic</legend>
+                  <CheckRow label={TARGET_LABELS.gluten} detail="Gluten is not the same as wheat and is not substituted automatically." checked={targets.includes("gluten")} disabled={!targets.includes("gluten") && targets.length >= 3} onChange={(on) => toggleTarget("gluten", on)} />
+                </fieldset>
+                <p className="hint">The caller says only the selected topics and dish questions aloud — never a profile label, identity or medical history.</p>
+                {household ? (
+                  <div className="field">
+                    <label className="field-label" htmlFor="save-as">Optional: save these topics as a household profile</label>
+                    <select id="save-as" value={saveAs} onChange={(e) => setSaveAs(e.target.value === "" ? "" : Number(e.target.value))}>
+                      <option value="">Do not save</option>
+                      {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>Set {n}</option>)}
+                    </select>
+                    {savedNote ? <p className="hint">{savedNote}</p> : null}
+                  </div>
+                ) : null}
+                <div className="actions-between">
+                  <button type="button" className="btn-link" onClick={() => setStep(3)}>Back</button>
+                  <button type="button" className="btn-primary" disabled={busy || targets.length < 1} onClick={() => void submitPlan()}>
+                    {busy ? "Preparing questions…" : "Review questions"}
+                  </button>
+                </div>
+                {disabledReason ? <p className="hint" style={{ marginTop: 8 }}>{disabledReason}</p> : null}
+                <p className="hint" style={{ marginTop: 10 }}>This creates a private draft and questions only. Nothing is called until you explicitly approve on the next screen.</p>
+              </section>
+            ) : null}
           </div>
-          {disabledReason ? <p className="hint">{disabledReason}</p> : null}
-          <p className="hint">This creates a private draft and questions only. Nothing is called until you explicitly approve on the next screen.</p>
-        </Sheet>
-      ) : null}
-      </>
+
+          <aside className="wizard-rail panel" aria-label="For this call">
+            <p className="eyebrow">For this call</p>
+            <div className="summary-row">
+              <span className="summary-label">Restaurant</span>
+              <span className="summary-value">{branch ? branch.name : "Not chosen yet"}</span>
+              {branch && step > 1 ? <button type="button" className="btn-link" onClick={() => setStep(1)}>Change restaurant</button> : null}
+            </div>
+            <div className="summary-row">
+              <span className="summary-label">Menu</span>
+              <span className="summary-value">{menu.length > 0 ? `${menu.length} dishes read` : sourceKind === "url" ? "Registered URL" : "Menu photo"}</span>
+              {step > 2 && check ? <button type="button" className="btn-link" onClick={() => setStep(2)}>Change menu</button> : null}
+            </div>
+            <div className="summary-row">
+              <span className="summary-label">Dishes</span>
+              <span className="summary-value">{chosenLabels.length ? chosenLabels.join(", ") : "None yet"}</span>
+              {step > 3 ? <button type="button" className="btn-link" onClick={() => setStep(3)}>Change dishes</button> : null}
+            </div>
+            <div className="summary-row">
+              <span className="summary-label">Topics</span>
+              <span className="summary-value">{topicLabels.length ? topicLabels.join(", ") : "None yet"}</span>
+            </div>
+            <p className="hint" style={{ marginTop: 12 }}>
+              Questions only until you review and approve the exact plan on the check page.
+            </p>
+          </aside>
+        </div>
       )}
-    </div>
+    </main>
   );
 }

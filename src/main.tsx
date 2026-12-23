@@ -1,19 +1,24 @@
-import "@fontsource-variable/fraunces";
-import "@fontsource-variable/source-sans-3";
+import "@fontsource/tinos/400.css";
+import "@fontsource/tinos/700.css";
+import "@fontsource/arimo/400.css";
+import "@fontsource/arimo/700.css";
 import "./tokens.css";
 import "./global.css";
 import React, { useEffect } from "react";
 import ReactDOM from "react-dom/client";
-import { BrowserRouter, Link, Route, Routes, useNavigate } from "react-router";
+import { BrowserRouter, Link, Outlet, Route, Routes, useLocation, useNavigate } from "react-router";
 import { ConvexProviderWithAuthKit } from "@convex-dev/workos";
 import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
-import { ConvexReactClient, useConvexAuth, useQuery } from "convex/react";
+import { ConvexReactClient, useConvexAuth } from "convex/react";
 import { api } from "../convex/_generated/api";
-import { SignInButton, SignOutButton } from "./Auth";
+import { SignOutButton } from "./Auth";
+import { Home } from "./Home";
 import { NewCheck } from "./New";
 import { CheckPage } from "./Check";
 import { Privacy } from "./Privacy";
 import { HouseholdPage } from "./Household";
+import { ProofPage } from "./Proof";
+import { PassPage } from "./Pass";
 
 class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -23,10 +28,13 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { fai
   render() {
     if (this.state.failed) {
       return (
-        <main className="page">
-          <h1 className="page-title">Something went wrong.</h1>
-          <p>Reload the page or return to the <a href="/">start</a>.</p>
-        </main>
+        <div className="sheet page-frame">
+          <section className="panel state-panel">
+            <p className="eyebrow">Ask the Kitchen</p>
+            <h1 className="page-title">Something went wrong.</h1>
+            <p className="lead">Reload the page or return to the <a href="/">start</a>.</p>
+          </section>
+        </div>
       );
     }
     return this.props.children;
@@ -34,69 +42,67 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, { fai
 }
 
 function Header() {
-  const { user, signIn } = useAuth();
+  const { user, signIn, isLoading } = useAuth();
   const { isAuthenticated } = useConvexAuth();
   return (
-    <header className="site-header">
-      <Link to="/" className="wordmark" aria-label="Ask the Kitchen home">
-        <svg className="mark" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-          <rect width="24" height="24" fill="var(--blue)" />
-          <path d="M7 5l2.4 8.2-2.2 3.3" fill="none" stroke="#fffdf8" strokeWidth="2.4" />
-          <path d="M14.5 5l2.4 8.2-2.2 3.3" fill="none" stroke="#fffdf8" strokeWidth="2.4" />
-        </svg>
-        <span>Ask the Kitchen</span>
-      </Link>
-      <nav className="site-nav" aria-label="Main">
-        <Link to="/proof">Examples</Link>
-        <Link to="/household">Household</Link>
-        <Link to="/privacy">Privacy</Link>
-        {isAuthenticated && user ? (
-          <span className="who">{user.email ?? "Signed in"} <SignOutButton /></span>
-        ) : null}
-      </nav>
-    </header>
+    <div className="top-band">
+      <header className="masthead">
+        <div className="sheet masthead-inner">
+          <Link to="/" className="wordmark">Ask the Kitchen</Link>
+          <div className="masthead-right">
+            <nav className="nav-links" aria-label="Primary">
+              <Link to="/proof">Examples</Link>
+              <Link to="/household">Household</Link>
+              <Link to="/privacy">Privacy</Link>
+            </nav>
+            <div className="account-group">
+              {isAuthenticated && user ? (
+                <>
+                  <span className="account-email" title={user.email ?? undefined}>{user.email ?? "Signed in"}</span>
+                  <SignOutButton />
+                </>
+              ) : !isLoading ? (
+                <button type="button" className="btn-signout" onClick={() => void signIn()}>Sign in</button>
+              ) : (
+                <span className="btn-signout" aria-hidden="true">Sign in</span>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+    </div>
   );
 }
 
-function Home() {
-  const { isAuthenticated, isLoading } = useConvexAuth();
-  const mine = useQuery(api.household.mine, isAuthenticated ? {} : "skip");
-  const { user } = useAuth();
-  const active = mine?.checks?.find((c: any) => !["complete", "partial", "refused", "withdrawn", "cancelled", "failed", "noAnswer", "expired"].includes(c.stage));
+function Footer() {
   return (
-    <main className="page">
-      <div className="home-grid">
-        <div>
-          <p className="eyebrow">A question sheet for dinner out</p>
-          <h1 className="home-title">Ask about the dish.<br />Ask about the fryer.</h1>
-          <p className="lead">
-            Choose up to three dishes. Review the questions before an AI calls a participating US restaurant. Read what staff said and what they couldn’t answer.
-          </p>
-          <div className="actions">
-            <Link className="btn-primary" to="/new">Start a check</Link>
-            <Link className="btn-link" to="/proof">See a recorded example</Link>
-          </div>
-          <p className="hint">We don’t tell you what to order. Confirm with staff at the table.</p>
-          {!user && !isLoading ? <p className="hint"><SignInButton /> to save private checks and request a call.</p> : null}
-          {isAuthenticated && active ? (
-            <p className="notice">Continue check · {active.stage} · last update {new Date(active.updatedAt ?? active.createdAt).toLocaleString()} · <Link to={`/check/${active.id}`}>Open</Link></p>
-          ) : null}
-        </div>
-        <aside className="sheet example-sheet" aria-label="Example questions">
-          <p className="eyebrow">Before the call · example questions</p>
-          <h2 className="dish-title">Fries · wheat</h2>
-          <div className="question-row">
-            <p className="question-axis">Ingredients</p>
-            <p className="question-text">Does the coating contain wheat?</p>
-          </div>
-          <div className="question-row">
-            <p className="question-axis">Shared equipment</p>
-            <p className="question-text">Is the fryer also used for foods containing wheat?</p>
-          </div>
-          <p className="hint">No call placed.</p>
-        </aside>
+    <footer className="site-footer">
+      <div className="sheet">
+        <p className="footer-note">
+          We don’t tell you what to order. Confirm with staff at the table.
+          <span className="footer-brand">Ask the Kitchen</span>
+        </p>
       </div>
-    </main>
+    </footer>
+  );
+}
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
+
+function SiteLayout() {
+  return (
+    <>
+      <ScrollToTop />
+      <Header />
+      <Outlet />
+      <Footer />
+    </>
   );
 }
 
@@ -109,15 +115,38 @@ function Callback() {
       return () => window.clearTimeout(t);
     }
   }, [isLoading, navigate]);
-  return <main className="page"><p role="status">Signing in…</p></main>;
+  return (
+    <div className="sheet page-frame">
+      <section className="panel state-panel" role="status">
+        <p className="eyebrow">Ask the Kitchen</p>
+        <h1 className="page-title">Signing in…</h1>
+        <p className="lead">Returning you to your question sheet.</p>
+      </section>
+    </div>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="sheet page-frame">
+      <section className="panel state-panel">
+        <p className="eyebrow">Ask the Kitchen</p>
+        <h1 className="page-title">That page isn’t here.</h1>
+        <p className="lead"><Link to="/">Go to the start</Link> or <Link to="/new">start a check</Link>.</p>
+      </section>
+    </div>
+  );
 }
 
 function MissingConfig() {
   return (
-    <main className="page">
-      <h1 className="page-title">Ask the Kitchen</h1>
-      <p>Backend or sign-in configuration is missing for this build.</p>
-    </main>
+    <div className="sheet page-frame">
+      <section className="panel state-panel">
+        <p className="eyebrow">Ask the Kitchen</p>
+        <h1 className="page-title">This build is not configured.</h1>
+        <p className="lead">Backend or sign-in configuration is missing for this build.</p>
+      </section>
+    </div>
   );
 }
 
@@ -125,16 +154,19 @@ function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
-        <Header />
         <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/new" element={<NewCheck />} />
-          <Route path="/check/:id" element={<CheckPage />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/callback" element={<Callback />} />
-          <Route path="/proof" element={<main className="page"><h1 className="page-title">Proof</h1><p>Examples appear here after a separately consented call is published.</p></main>} />
-          <Route path="/household" element={<HouseholdPage />} />
-          <Route path="*" element={<main className="page"><h1 className="page-title">Not found</h1><p><Link to="/">Go home</Link></p></main>} />
+          <Route path="/p" element={<PassPage />} />
+          <Route path="/p/:token" element={<PassPage />} />
+          <Route element={<SiteLayout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/new" element={<NewCheck />} />
+            <Route path="/check/:id" element={<CheckPage />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/callback" element={<Callback />} />
+            <Route path="/proof" element={<ProofPage />} />
+            <Route path="/household" element={<HouseholdPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
         </Routes>
       </BrowserRouter>
     </ErrorBoundary>

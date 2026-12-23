@@ -15,6 +15,8 @@
     "@convex-dev/workos": "^0.0.3",
     "@fontsource-variable/fraunces": "^5.0.0",
     "@fontsource-variable/source-sans-3": "^5.0.0",
+    "@fontsource/arimo": "5.3.1",
+    "@fontsource/tinos": "5.3.1",
     "@mastra/core": "^1.0.0",
     "@sentry/react": "^10.0.0",
     "@workos-inc/authkit-react": "^0.16.0",

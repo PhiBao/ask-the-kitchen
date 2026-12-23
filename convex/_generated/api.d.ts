@@ -21,6 +21,7 @@ import type * as http from "../http.js";
 import type * as jobs from "../jobs.js";
 import type * as menus from "../menus.js";
 import type * as model from "../model.js";
+import type * as passes from "../passes.js";
 import type * as pilot from "../pilot.js";
 import type * as providers from "../providers.js";
 import type * as signature from "../signature.js";
@@ -45,6 +46,7 @@ declare const fullApi: ApiFromModules<{
   jobs: typeof jobs;
   menus: typeof menus;
   model: typeof model;
+  passes: typeof passes;
   pilot: typeof pilot;
   providers: typeof providers;
   signature: typeof signature;
