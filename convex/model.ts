@@ -12,12 +12,12 @@ export const menuExtractionSchema = z.object({
   dishes: z
     .array(
       z.object({
-        label: z.string().max(120),
-        snippet: z.string().max(240),
-        hints: z.array(z.string().max(40)).max(8),
+        label: z.string().max(200),
+        snippet: z.string().max(600),
+        hints: z.array(z.string().max(80)).max(24),
       }),
     )
-    .max(10),
+    .max(40),
 });
 
 export type MenuExtraction = z.infer<typeof menuExtractionSchema>;
@@ -78,14 +78,6 @@ export function normalizeExtraction(raw: MenuExtraction): MenuItem[] {
 }
 
 export async function extractMenu(input: MenuModelInput): Promise<{ complete: boolean; items: MenuItem[] }> {
-  const agent = new Agent({
-    id: "menu-reader",
-    name: "Menu reader",
-    instructions: MENU_INSTRUCTIONS,
-    model: resolveModel(),
-    maxRetries: 0,
-  });
-
   let content: any[];
   if (input.kind === "image") {
     const match = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(input.dataUrl);
@@ -98,16 +90,36 @@ export async function extractMenu(input: MenuModelInput): Promise<{ complete: bo
     content = [{ type: "text", text: `Restaurant menu text:\n${input.text}` }];
   }
 
-  const result = await agent.generate([{ role: "user", content }], {
-    structuredOutput: { schema: menuExtractionSchema },
-    abortSignal: AbortSignal.timeout(25_000),
-  });
-  const parsed = menuExtractionSchema.safeParse(result.object);
-  if (!parsed.success) throw new Error("modelInvalidOutput");
-  return {
-    complete: parsed.data.complete,
-    items: parsed.data.complete ? normalizeExtraction(parsed.data) : [],
-  };
+  // The hosted vision model intermittently hits the deadline or returns a
+  // malformed structured object. One bounded retry keeps menu reading usable
+  // without an unbounded agent loop.
+  let lastError: unknown = new Error("modelInvalidOutput");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const agent = new Agent({
+        id: "menu-reader",
+        name: "Menu reader",
+        instructions: MENU_INSTRUCTIONS,
+        model: resolveModel(),
+        maxRetries: 0,
+      });
+      const result = await agent.generate([{ role: "user", content }], {
+        structuredOutput: { schema: menuExtractionSchema },
+        abortSignal: AbortSignal.timeout(26_000),
+      });
+      const parsed = menuExtractionSchema.safeParse(result.object);
+      if (parsed.success) {
+        return {
+          complete: parsed.data.complete,
+          items: parsed.data.complete ? normalizeExtraction(parsed.data) : [],
+        };
+      }
+      lastError = new Error("modelInvalidOutput");
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error("modelInvalidOutput");
 }
 
 export const evidenceAlignmentSchema = z.object({
