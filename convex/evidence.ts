@@ -132,17 +132,53 @@ export const review = mutation({
         reviewedBy: sub,
         reviewedAt: now,
       });
-      return { state: "staffSaid" as const };
+    } else {
+      if (existing.state === "staffSaid") throw new Error("invalid");
+      await ctx.db.patch("evidence", existing._id, {
+        state: "unresolved",
+        turnIds: [],
+        quote: undefined,
+        reviewedBy: sub,
+        reviewedAt: now,
+      });
     }
-    if (existing.state === "staffSaid") throw new Error("invalid");
-    await ctx.db.patch("evidence", existing._id, {
-      state: "unresolved",
-      turnIds: [],
-      quote: undefined,
-      reviewedBy: sub,
-      reviewedAt: now,
-    });
-    return { state: "unresolved" as const };
+    // Once no candidate is left to review, leave the review stage:
+    // complete when every question has a confirmed staff quote, otherwise partial.
+    const states: string[] = [];
+    let pending = false;
+    for (const q of check.questions) {
+      const row = await ctx.db
+        .query("evidence")
+        .withIndex("by_check_question", (i) => i.eq("check", check._id).eq("questionId", q.id))
+        .first();
+      if (!row || row.state === "waiting" || row.state === "candidate") pending = true;
+      else states.push(row.state);
+    }
+    if (!pending && check.stage === "reviewAudio") {
+      const stage = states.length > 0 && states.every((st) => st === "staffSaid") ? "complete" : "partial";
+      await ctx.db.patch("checks", check._id, { stage, updatedAt: now });
+    }
+    return { state: args.action === "confirm" ? ("staffSaid" as const) : ("unresolved" as const) };
+  },
+});
+
+export const reconcileReview = internalMutation({
+  args: { checkId: v.id("checks") },
+  handler: async (ctx, args) => {
+    const check = await ctx.db.get("checks", args.checkId);
+    if (!check || check.stage !== "reviewAudio") return { ok: false as const };
+    const states: string[] = [];
+    for (const q of check.questions) {
+      const row = await ctx.db
+        .query("evidence")
+        .withIndex("by_check_question", (i) => i.eq("check", check._id).eq("questionId", q.id))
+        .first();
+      if (!row || row.state === "waiting" || row.state === "candidate") return { ok: false as const };
+      states.push(row.state);
+    }
+    const stage = states.length > 0 && states.every((st) => st === "staffSaid") ? "complete" : "partial";
+    await ctx.db.patch("checks", check._id, { stage, updatedAt: Date.now() });
+    return { ok: true as const, stage };
   },
 });
 

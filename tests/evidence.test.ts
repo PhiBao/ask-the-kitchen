@@ -152,6 +152,29 @@ describe("evidence alignment and owner review", () => {
     const ing = got.evidence.find((e: any) => e.questionId === "q1-ingredients");
     // Either the commit was rejected after reviewAudio (stage moved) or skipped staffSaid.
     expect(ing.state).toBe("staffSaid");
+    expect(got.stage).toBe("partial");
+  });
+
+  it("finishes review as complete when every question is confirmed staffSaid", async () => {
+    const { t, id } = await setupIndexing([
+      { text: "The sauce contains peanut." },
+      { text: "The same wok is used.", questionId: "q1-equipment" },
+    ]);
+    await t.mutation(internal.evidence.commitEvidence, {
+      checkId: id,
+      results: [
+        { questionId: "q1-ingredients", verdict: "quote", turnSeqs: [4], quote: "The sauce contains peanut." },
+        { questionId: "q1-equipment", verdict: "quote", turnSeqs: [5], quote: "The same wok is used." },
+      ],
+    });
+    let got = await t.query(api.checks.get, { id });
+    expect(got.stage).toBe("reviewAudio");
+    await t.mutation(api.evidence.review, { check: id, questionId: "q1-ingredients", action: "confirm" });
+    got = await t.query(api.checks.get, { id });
+    expect(got.stage).toBe("reviewAudio");
+    await t.mutation(api.evidence.review, { check: id, questionId: "q1-equipment", action: "confirm" });
+    got = await t.query(api.checks.get, { id });
+    expect(got.stage).toBe("complete");
   });
 
   it("editors cannot review and non-owners cannot", async () => {
