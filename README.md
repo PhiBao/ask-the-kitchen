@@ -5,133 +5,119 @@
 - **Live app:** https://ask-the-kitchen.vercel.app
 - **Public repo:** https://github.com/PhiBao/ask-the-kitchen
 - **Build log:** [hackathon.md](hackathon.md)
-- **Data-flow diagram:** [docs/flow.svg](docs/flow.svg) — when audio starts and who can read what
-- **Status:** Build Break Week 2 pilot. **No real-restaurant validation has been done yet.** One complete technical rehearsal used a labelled simulated-staff branch; real calling remains blocked on written venue authorizations (see [docs/validation.md](docs/validation.md)).
+- **Data-flow diagram:** [docs/flow.svg](docs/flow.svg)
 
-Ask the Kitchen prepares a dish-specific ingredient and shared-equipment question sheet from a restaurant menu, calls a **participating** US restaurant only after the household owner approves the exact questions, records the call only after the staff member presses `1`, and puts staff's exact words beside each dish for the owner to check against the audio. The result is a private, expiring **Called-Ahead Pass** for the table.
+A menu tells you what sounds good. It cannot tell you which sauce contains sesame, or whether the fryer is shared with peanut dishes. Ask the Kitchen turns a real menu into the exact two-lane question sheet to ask a restaurant, runs the consented call script, keeps the staff's exact words beside each question, and turns the reviewed words into a private, expiring pass for the table.
 
-It is a record of a conversation, not an assessment of food. There are no “safe to eat” verdicts, scores, rankings, inferred absences, or green/red dish ratings. Both affirmative and negative staff words use the same ink; unresolved questions stay visible as gaps.
+It is a record of a conversation, not a safety verdict. There are no “safe to eat” answers, scores or green/red dish ratings. Questions that were not answered stay visible as gaps.
 
-## Try it in 60 seconds (no setup)
+## Why it matters
 
-1. Open https://ask-the-kitchen.vercel.app — read the example question sheet on the right and choose **Start a check** (or **Sign in** to save a private household).
-2. **Try a menu without calling:** open **Examples** → choose a registered public menu → tick the adult/processing statement → **Make a question plan** → choose 1–3 dishes and 1–3 topics → **Make a question plan** to see the exact question sheet. This sends no call and stores no plan.
-3. **See the reviewed-call design:** sign in with the founder's WorkOS account and open the completed technical rehearsal in **Household → Previous checks → Complete**. It is labelled *Technical rehearsal — simulated staff (not a restaurant)*. The owner can listen to the real rehearsal audio, preview the called-ahead pass, create a private `#fragment` link, open it in another tab, and revoke it live. Demo branches (Sweetgreen, Chipotle) are menu-planning only and have no calling permits.
+A diner with a food allergy or a caregiver planning dinner usually gets one of two things today: a menu scanner that ends at “ask your server,” or a rushed call where the details are easy to misremember. The hard questions are specific: what is in the dressing, and what equipment touched the dish.
 
-### Public proof links first
+Ask the Kitchen gives the diner something concrete to do before and during the meal:
 
-- **Published calls:** https://ask-the-kitchen.vercel.app/proof — currently **“No calls published yet.”** No fictional testimony is seeded; a release is only possible from a real, non-rehearsal, reviewed call with `allowTableShare` permission (`docs/proof.md`).
-- **Guest planner:** same page, “Plan questions from a menu” — questions only, no dialing, no household memory, server-enforced limits.
-- **Validation record:** [docs/validation.md](docs/validation.md) · **Rehearsal notes:** [docs/spike.md](docs/spike.md) · **Security:** [docs/security.md](docs/security.md) · **Review record:** [docs/review.md](docs/review.md).
+- a short, exact question sheet built from the restaurant's real menu;
+- an owner-reviewed record of what staff actually said, with the recording and timestamps;
+- explicit gaps where nobody answered or accounts conflicted;
+- a small private pass they can show at the table, which expires and contains no audio or account data.
 
-## What it is and who it is for
+## Try it now
 
-A diner or caregiver planning a meal may have one hand on a phone, an unfamiliar menu, and another household member joining later. Existing menu scanners stop at “confirm with staff”; this pilot does the phoning and preserves the evidence boundary: the diner's question, staff's exact reply, and what was not answered.
+1. Open https://ask-the-kitchen.vercel.app.
+2. **Try the live menu planner** without an account: **Examples** → choose a registered restaurant → confirm the adult/processing statement → **Make a question plan** → choose up to 3 dishes and 1–3 topics. It reads the restaurant's exact registered public menu URL and produces the two questions per dish, ending with **“Questions only. No restaurant was called.”** Nothing is saved.
+3. **See the reviewed-call design:** sign in with the founder's WorkOS account and open **Household → Previous checks → Complete**. The completed technical rehearsal is clearly labelled **“Technical rehearsal — simulated staff (not a restaurant)”**. Its review page plays the real recorded answers, shows the exact questions and timestamps, and explains the pass time limit.
 
-- **Diner-side question sheet:** up to 3 dishes × 1–3 topics from Milk, Egg, Fish, Shellfish (crustaceans), Tree nuts, Peanut, Wheat, Soy, Sesame, and separately Gluten (never substituted for wheat). Two fixed lanes per dish: **Ingredients** and **Shared equipment / cross-contact**.
-- **Consent-first call:** short AI disclosure, keypad `1` before any audio subscription/recording/transcription, keypad `9` or “stop” to decline/withdraw, bounded in-memory recording, no free-form model speech.
-- **Owner-reviewed evidence:** alignment may only return an exact full finalized turn for the right question; the owner listens and confirms **Matches the audio** or **Leave unresolved**; conflicts and silence are explicit gaps.
-- **Called-Ahead Pass:** owner previews the exact redacted recipient view, creates a single-use-time private link (`/p/#<token>`), shares/copies it, rotates or revokes it; expires 2 hours after call end and cannot be extended by reissuing.
-- **Household:** short topic profiles (Set 1–5, no names/diagnoses), shared draft checks, one-use editor invites with owner approval, member removal, and dated history.
+Direct routes: `/` home · `/new` question sheet wizard · `/check/:id` plan/call/review · `/proof` guest planner and published examples · `/household` profiles and previous checks · `/p/#<token>` private pass.
+
+## What is technically proven today
+
+| Capability | Observed evidence |
+|---|---|
+| **Real menu → exact question sheet** | Live guest planner read `https://www.sweetgreen.com/menu` through Firecrawl and Mastra/Token Factory, returned 10 dishes with names and menu lines, accepted Chicken Pesto Parm + Peanut + Sesame, and generated the exact ingredient and shared-equipment questions. Also verified through the signed-in `/new` flow. |
+| **Consent-gated call path** | Real outbound rehearsal call from the Fly worker through LiveKit SIP and the validation-only Twilio bridge to the founder's phone: short AI disclosure played, keypad `1` accepted before audio subscription/recording/STT, two questions asked, two spoken answers captured. Earlier attempts surfaced and fixed prompt-timing, cleanup, watchdog and keypad-noise bugs. |
+| **Recorded answers → reviewed quotes** | 40.48 s WAV uploaded through the signed worker endpoint; Mastra/Token Factory alignment produced two exact verbatim candidates. The owner confirmed both in the browser with real audio playback, seek markers and transcript, and the check moved to **`complete`**. |
+| **Private Called-Ahead Pass lifecycle** | Owner previews the redacted pass, creates one active link at `/p/#<token>`, opens it in another tab (fragment removed before paint), and revokes it; the already-open tab switches to the neutral unavailable screen. Tokens are stored only as SHA-256 hashes. |
+| **Consent-first backend** | Convex schema/indexes, authz by WorkOS subject and household role, atomic single-call dispatch, HMAC-signed worker routes with nonce replay protection, single-flight worker gate, budgets, protected media handler, retention crons, and proof release tables. |
+| **Guest planner limits** | Exact registered URL only, no dialing controls, no stored plan, adult affirmation, global cap 5/hour, per-IP daily cap 8/day, and guest usage stops at 90/100 menu units so the final 10 stay for live testing. |
+| **Telemetry and probes** | Sentry allowlist sanitizers on client and worker with canary tests; benign probes accepted by Sentry as `PYTHON-FASTAPI-8` (javascript) and `PYTHON-FASTAPI-7` (python), with only allowlisted tags and exception code present. Validation bridge fails closed without its deployment key. |
+| **Automated checks** | **64 Vitest tests** across 12 files, **33 Python tests**, **11/11 Playwright tests** against production (desktop, 390px and 320px, keyboard focus, invalid pass, guest no-dial, signed-out routes), clean `pnpm build`, and `pnpm audit --prod` with no known vulnerabilities. |
+
+**The honest boundary:** no real restaurant has been called yet, and `/proof` shows **“No calls published yet.”** The complete live call is a rehearsal with a consenting simulated staff member, labelled throughout as **not a restaurant and not validation**. The telephony, speech, storage, alignment, review, pass and security paths are real; real-venue authorization, vendor retention clearance and public release remain the next step. The guest planner does not need that step and works now.
 
 ## How it works
 
 ```
 Vercel SPA (Vite + React 19 + TypeScript)
-   │  WorkOS AuthKit sign-in; Convex realtime queries
-   ▼
-Convex prod (schema, authz, budgets, dispatch, storage, HTTP routes, crons)
-   │  signed HTTPS /calls, /worker/event, /worker/audio
-   ▼
+  │ WorkOS AuthKit sign-in · Convex realtime queries
+  ▼
+Convex prod (authz, dispatch, budgets, storage, HTTP routes, crons, passes, proof)
+  │ signed HTTPS: /worker/claim, /worker/event, /worker/audio
+  ▼
 Fly worker (Python 3.12, FastAPI, LiveKit Agents, AssemblyAI STT/TTS)
-   │  LiveKit SIP trunk (Photon number configured outside the repo)
-   ▼
-Participating restaurant phone (rehearsals: validation-only Twilio bridge → founder phone)
+  │ LiveKit SIP trunk (Photon number configured outside repo)
+  ▼
+Restaurant phone (rehearsals use the validation-only Twilio bridge → founder phone)
 ```
 
-The one SVG that answers **when the phone starts sending audio and who can read what** is [docs/flow.svg](docs/flow.svg).
+[docs/flow.svg](docs/flow.svg) answers the central privacy question: **no audio is subscribed, buffered, recorded or transcribed before keypad 1**, and it maps who can read what afterwards.
 
-- **Audio gate:** before keypad `1` the worker only listens for DTMF. After `1`, it subscribes to the staff track, records bounded PCM, streams to AssemblyAI STT and runs the approved script. `1`/`9` handling, overlap/noise rejection and bounded state tests live in `worker/transport.py`, `worker/interview.py` and `worker/tests/`.
-- **Speech:** AssemblyAI TTS reads the short disclosure and exact approved questions only; AssemblyAI realtime STT produces turns; there is no generative voice improvisation.
-- **Review and pass:** Convex schedules alignment after a valid audio upload + ended event; exact quote validation + owner review + pass/proof mutations are in `convex/evidence.ts`, `convex/passes.ts`, `convex/proof.ts`.
-- **Retention:** drafts 24h; photos/audio 24h; checks 7 days; expired/revoked passes/releases stop reading immediately; cleanup queue with backoff (`convex/cleanup.ts`, `convex/crons.ts`).
+- **Before consent:** the worker listens for DTMF only. The spoken disclosure is two short sentences: AI identity/purpose, `Press 1` for recording and transcription consent, `Press 9` to decline.
+- **After consent:** the worker subscribes to staff audio, records bounded PCM in memory, streams to AssemblyAI STT and speaks only the approved compiled questions through AssemblyAI TTS. There is no free-form model speech.
+- **Turns and quotes:** a bare keypad tone or overlapping speech is never an answer. Alignment may return only an exact full finalized turn for the right question; the owner listens and confirms **Matches the audio** or **Leave unresolved**. Conflicts and silence stay explicit.
+- **Pass:** 32-byte token generated with Web Crypto, SHA-256 hash persisted, raw token returned once, fragment removed with `history.replaceState`, no audio/transcript/account/internal IDs, two-hour expiry fixed at call end. Revocation and expiry clear the live page.
+- **Retention:** drafts 24h, photos/audio 24h, checks 7 days, passes/releases revoked on expiry/withdrawal/removal; cleanup queue with bounded backoff.
 
-### Partner evidence map (exact files/lines)
+## Sponsor and partner evidence
 
-| Partner / tool | Why it is used | Source evidence |
+| Partner / tool | Why it is used | Where |
 |---|---|---|
-| **Convex** | Realtime UI, authz, atomic dispatch, budgets, storage, HTTP endpoints, crons, pass/proof stores | `convex/schema.ts:1-230`, `convex/checks.ts`, `convex/dispatch.ts`, `convex/jobs.ts`, `convex/evidence.ts`, `convex/passes.ts`, `convex/proof.ts`, `convex/http.ts:1-350`, `convex/cleanup.ts`, `convex/crons.ts` |
-| **WorkOS AuthKit** | Sign-in, JWT verification for media, household member guards | `src/main.tsx:189-193`, `convex/auth.config.ts`, `convex/household.ts`, `convex/access.ts`, `convex/http.ts:161,234` |
-| **Firecrawl** | Scrapes the registered public menu URL into markdown | `convex/providers.ts:72-86` (`scrapeMenu`), called by `runMenu` (`:88`) and `runPreview` (`:157`) |
-| **Treg** | Branch identity lookup before menu reading on real branches | `convex/providers.ts:40-70` (`pickMatchingPlace`, `lookupBranch`), `:103` |
-| **Mastra** | Structured menu extraction and evidence alignment agents | `convex/model.ts:2,80-124,136-170`; `convex/menus.ts:128-170`; `convex/evidence.ts` scheduling |
+| **Convex** | Realtime state, authz, transactional dispatch, budgets, storage, HTTP endpoints, crons, pass/proof tables | `convex/schema.ts`, `checks.ts`, `dispatch.ts`, `jobs.ts`, `evidence.ts`, `passes.ts`, `proof.ts`, `http.ts`, `cleanup.ts`, `crons.ts` |
+| **WorkOS AuthKit** | Sign-in, household roles and JWT verification for protected media | `src/main.tsx:189-193`, `convex/auth.config.ts`, `convex/access.ts`, `convex/household.ts`, `convex/http.ts:161,234` |
+| **Firecrawl** | Scrapes the registered public menu URL to markdown | `convex/providers.ts:72-86` (`scrapeMenu`), used by `runMenu` (`:88`) and `runPreview` (`:157`) |
+| **Treg** | Branch identity lookup and address match before real-branch menu reading | `convex/providers.ts:40-70,103` |
+| **Mastra + Token Factory** | Structured menu extraction and evidence alignment agents (`nvidia/Nemotron-3.5-Super-VL`) | `convex/model.ts:2,80-124,136-170`; `convex/menus.ts:128-170` |
 | **AssemblyAI** | Real-time STT and script TTS in the consented call | `worker/transport.py:231,480-481`, `worker/interview.py` |
-| **Photon** | Voice number/SIP trunk configured in LiveKit Cloud; **no Photon SDK call in the repo** | `worker/transport.py:152,214` via `LIVEKIT_SIP_TRUNK_ID`; not counted as a code integration |
-| **Sentry** | Error capture with allowlist-only sanitizer, live frontend + worker receipt verified | `src/monitor.ts:24-93`, `worker/server.py:37-108`, `tests/privacy.test.ts`, `worker/tests/test_privacy.py`; benign probes accepted by Sentry: frontend event `c1736d64cdc349d4ae7e3c077f50a1c4` (`PYTHON-FASTAPI-8`, javascript) and worker event `daa257da4c2e45a6aa02ebf9b39f6f8e` (`PYTHON-FASTAPI-7`, python), allowlisted fields only |
-| **Juice** (design tool, not a Build Break partner) | Design direction for the core review screen, extended across screens | Generation `gen_a-o8g9XIqgyFlSSWP61OfXLm` (2026-12-23), see `hackathon.md`; fonts are self-hosted Tinos/Arimo |
-| **Twilio** (validation only) | Forwards consenting rehearsal calls to the founder's phone; not a product dependency | `worker/server.py` `/twiml/forward` (gated by `TWIML_FORWARD_KEY`), not listed in Partner stack |
+| **Sentry** | Allowlist-only error capture, live receipts verified | `src/monitor.ts:24-93`, `worker/server.py:37-108`, `tests/privacy.test.ts`, `worker/tests/test_privacy.py` |
+| **Photon** (configured only) | Voice number/SIP trunk in LiveKit Cloud; no Photon SDK call in repo | `worker/transport.py:152,214` via `LIVEKIT_SIP_TRUNK_ID`; not claimed as a code integration |
+| **Juice** (design tool, not a partner) | Design direction for the review screen and visual system | Generation `gen_a-o8g9XIqgyFlSSWP61OfXLm`; self-hosted Tinos/Arimo |
 
-## Real vs simulated evidence
+## Development
 
-| Evidence | What it is | Counts as validation? |
-|---|---|---|
-| Technical rehearsal 2026-12-23 (`check jh73wzdqdx9y63y0x0tdp8y7j18mnn4y`) | Labelled branch `rehearsal-kitchen`; consenting founder phone answered as simulated staff via validation-only Twilio bridge; menu URL → 10 dishes → 1 dish × 2 topics → disclosure → keypad `1` → two answers → 40.48 s WAV → exact candidates → owner confirmed → `complete` → private pass created/opened/revoked | **No.** Simulated staff, not a restaurant |
-| Earlier rehearsal attempts | Consent/timing/worker bugs found and fixed; refusals/withdrawals/cancellations retained in household history | **No** |
-| Guest planner smoke 2026-12-23 | Real registered `sweetgreen.com/menu` read 10 dishes through Firecrawl + Mastra/Token Factory via `POST /preview`; plan built locally | **No.** Planning only, no call |
-| Real restaurant checks (T14) | **Not run.** Needs written authorizations for 5 opted-in US venues, verified slots/test line, vendor retention clearance and any required review | Blocked |
-
-No restaurant has been contacted. No public proof has been published. See [docs/validation.md](docs/validation.md) and [docs/demo.md](docs/demo.md).
-
-## Demo script (no video)
-
-1. Home: headline, example two-line question sheet (“No call placed.”), returning-check card for signed-in owners.
-2. `/new`: branch → menu source (photo or registered URL) → dish confirmation (“Name matches the menu”) → topics → review questions.
-3. `/check/:id` plan: exact disclosure + two lanes per dish, authorized slot, two consent acknowledgements, **Approve & call** only by the owner. Call phase shows event-backed status, finalized turns labelled “Unreviewed transcript”, Stop call. Review phase shows exact candidate quotes, real audio player with transcript/seek, **Matches the audio** / **Leave unresolved**, and the pass panel.
-4. Pass: preview modal (exact redacted recipient view) → create private link → copy/share → open in second tab at `/p/#<token>` (fragment removed from the address bar) → revoke → second tab shows neutral “This pass isn’t available.”
-5. `/proof`: honest “No calls published yet.” + guest planner questions-only flow.
-6. `/household`: profiles, one-use invite, pending approval/remove/leave, dated previous checks.
-
-No video is produced (event rules and founder instruction).
-
-## Local development and deployment
-
-Requirements: Node ≥ 24, pnpm, Python 3.12 for the worker, existing Convex/WorkOS/Vercel/Fly CLIs. Copy `.env.example` to `.env.local` and fill values; **never commit values**.
+Requires Node ≥ 24, pnpm, Python 3.12 for the worker, and existing Convex, Vercel, Fly and WorkOS configuration. Copy `.env.example` to `.env.local`; names only, never commit values.
 
 ```bash
 pnpm install
-pnpm test                     # Vitest (Convex logic, passes, proof, household, privacy, ...)
-worker/.venv/bin/python -m pytest worker/tests -q   # Python worker tests
-pnpm build                    # tsc --noEmit + vite build
-pnpm exec playwright test     # public/mobile/a11y gate (PUBLIC_APP_URL overrides live URL)
+pnpm test                                              # 64 Vitest tests
+worker/.venv/bin/python -m pytest worker/tests -q      # 33 Python tests
+pnpm build                                             # tsc --noEmit + Vite build
+pnpm exec playwright test                              # 11 public/mobile/keyboard tests
 
-# Deploy (from repo root):
 npx convex deploy
 npx vercel deploy --prod
-# Worker:
 cd worker && fly deploy --config fly.toml --dockerfile Dockerfile --remote-only
 ```
 
-Environment names only are listed in [.env.example](.env.example): browser (`VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_WORKOS_CLIENT_ID`, `VITE_WORKOS_REDIRECT_URI`, `VITE_SENTRY_DSN`, `VITE_BUILD_ID`), Convex (`WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `TOKENFACTORY_API_KEY`, optional `GOOGLE_GENERATIVE_AI_API_KEY`, `TREG_API_KEY`, `FIRECRAWL_API_KEY`, `WORKER_URL`, `WORKER_SHARED_SECRET`, `APP_ORIGIN`, `PILOT_ENABLED`, `PILOT_OPERATOR_SUB`, `PREVIEW_HMAC_SECRET`), Fly worker (`LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_SIP_TRUNK_ID`, `ASSEMBLYAI_API_KEY`, `CONVEX_SITE_URL`, `CALLER_ORG`, `CALLBACK_NUMBER`, `SENTRY_DSN`), validation-only local bridge (`TWILIO_SID`, `TWILIO_CLIENT_SECRET`, `TWILIO_FORWARD_TO`, `TWIML_FORWARD_KEY`, `TEST_LINE_E164`), and build-time design tool (`JUICE_API_KEY`).
+Key environment names are listed in [.env.example](.env.example): browser `VITE_CONVEX_URL`, `VITE_CONVEX_SITE_URL`, `VITE_WORKOS_CLIENT_ID`, `VITE_WORKOS_REDIRECT_URI`, `VITE_SENTRY_DSN`, `VITE_BUILD_ID`; Convex `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `TOKENFACTORY_API_KEY`, optional `GOOGLE_GENERATIVE_AI_API_KEY`, `TREG_API_KEY`, `FIRECRAWL_API_KEY`, `WORKER_URL`, `WORKER_SHARED_SECRET`, `APP_ORIGIN`, `PILOT_ENABLED`, `PILOT_OPERATOR_SUB`, `PREVIEW_HMAC_SECRET`; worker `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `LIVEKIT_SIP_TRUNK_ID`, `ASSEMBLYAI_API_KEY`, `CONVEX_SITE_URL`, `CALLER_ORG`, `CALLBACK_NUMBER`, `SENTRY_DSN`; validation-only bridge `TWILIO_SID`, `TWILIO_CLIENT_SECRET`, `TWILIO_FORWARD_TO`, `TWIML_FORWARD_KEY`, `TEST_LINE_E164`; build-time `JUICE_API_KEY`.
 
 ## Security and privacy
 
-- Owner-only: approve/monitor calls, audio playback, quote review, pass issue/revoke. Editors never receive audio, unreviewed turns or call controls. Camera/menu/photo inputs stay private; audio is served only through a WorkOS-JWT-checked owner route, never as a public storage URL.
-- Pass tokens: 32 random bytes, SHA-256 hash persisted, raw token returned once, fragment stripped with `history.replaceState`, cleared offline/popstate/back-forward/expiry/revocation, no telemetry on `/p`.
-- Worker endpoints require HMAC-signed requests with nonce replay protection and a single global call slot; provider calls reserve budgets atomically before use; guest planner is capped and exact-URL only.
-- Sentry events pass a strict allowlist sanitizer; canary tests in both TS and Python prove no transcript/URL/request/user/stack text survives. A benign frontend and worker probe were each accepted by Sentry with only allowlisted tags/exception code (event IDs in the partner evidence table). The validation-only bridge now fails closed without a per-deployment key.
-- Details, findings fixed, open items and incident steps: [docs/security.md](docs/security.md).
+- Owner-only call approval, monitoring, audio playback, quote review and pass controls. Editors never receive audio, live turns or unreviewed candidates.
+- Audio is served only through a WorkOS-JWT-checked owner route; no raw storage URLs are exposed to the browser. Pass pages refuse telemetry and strip the bearer fragment before paint.
+- Worker endpoints require HMAC signatures with nonce replay protection; one call runs at a time; provider spending reserves atomically before use; guest planner is capped, exact-URL and dial-free.
+- Sentry sanitizers strip request data, user info, breadcrumbs, stack frames and messages; only allowlisted error code/stage/build/coarse duration survive. Canary tests pass in TypeScript and Python.
+- Secret scan of the tracked tree and full git history found **0** current env values. Only `.env.example` is tracked. Details and incident steps: [docs/security.md](docs/security.md).
 
 ## Provenance and AI disclosure
 
-- Fresh repository created during Build Break Week 2 (first commit `faa6e3c`, 2026-12-23). No Chorus code, prompts, assets, deployments or databases are reused. No project-specific source existed before the build window.
-- Implemented by the founder with an OpenCode coding agent (DeepSeek V4.1) driving local tools, browser verification, deployments and tests. AI design direction from Juice (`tryjuice.ai`, generation `gen_a-o8g9XIqgyFlSSWP61OfXLm`) was used for the frontend rebuild (layout, type, colour system); the rest of the screens extend that system.
-- Runtime AI: Mastra agents with Token Factory `nvidia/Nemotron-3.5-Super-VL` (optional Gemini fallback path when a Google key exists) for menu extraction and evidence alignment; AssemblyAI for TTS/STT. No generative call speech; scripts are compiled server-side and bounded.
-- No account credentials, API keys, raw transcripts, audio, private pass tokens or personal data are committed. `.env.example` contains names only. A redacted secret scan is recorded in [docs/access.md](docs/access.md).
+- Fresh build: first commit `faa6e3c`, 2026-12-23, during Build Break Week 2. No Chorus code, prompts, assets or databases are reused.
+- Built by the founder with an OpenCode coding agent (DeepSeek V4.1) driving implementation, browser verification, deployments and tests. The visual direction came from Juice generation `gen_a-o8g9XIqgyFlSSWP61OfXLm`, extended across screens.
+- Runtime AI: Mastra agents with Token Factory `nvidia/Nemotron-3.5-Super-VL` for menu extraction and evidence alignment (optional Gemini fallback when configured), and AssemblyAI for TTS/STT. Question scripts are compiled server-side and bounded.
 
-## Limitations and roadmap
+## Limitations and next steps
 
-- **No real-restaurant validation**; T14 remains blocked on signed venue authorizations, verified slots/line, vendor retention clearance and any required review. This is the main gap and is not masked by the rehearsal.
-- **No published proof** yet; `/proof` deliberately shows the empty state and guest planner only. Publication requires a real, non-rehearsal, reviewed complete check with table-share permission and a founder release (`docs/proof.md`).
-- **AuthKit `devMode`** first-party refresh-token storage is a pilot trade-off for reliable sessions; review cookie settings before wider launch.
-- Physical iOS/Android browsers, pinch zoom, qualified legal/privacy review and a third-party accessibility audit were not done; see [docs/review.md](docs/review.md).
-- Next: secure real venues & clearances → run five authorized checks → collect diner/mentor feedback and reconcile spend → publish one released real proof → production auth/telemetry hardening.
+- **Real restaurant validation is the next milestone.** The call path is technically complete and rehearsed with simulated staff; real venue authorizations, verified slots, vendor retention clearance and any required review are still needed before live restaurant calls or public examples.
+- **No published proof yet.** `/proof` deliberately shows the empty state and the working guest planner. Publication requires a real, non-rehearsal, reviewed check with table-share permission.
+- **Pilot auth posture:** AuthKit runs with `devMode` first-party refresh storage for reliable sessions; review production cookie settings before a wider launch.
+- **Devices and zoom:** Chromium checks cover desktop, 390px and 320px; physical iOS/Android and pinch zoom are untested. Pinch/zoom and a third-party accessibility audit are future work.
+- **Next:** secure real venues and clearances → run five authorized checks and measure answer/usefulness/latency/spend → collect diner and mentor feedback → publish one released real proof.
