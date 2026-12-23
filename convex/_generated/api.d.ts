@@ -9,8 +9,11 @@
  */
 
 import type * as access from "../access.js";
+import type * as budget from "../budget.js";
+import type * as checks from "../checks.js";
 import type * as health from "../health.js";
 import type * as household from "../household.js";
+import type * as pilot from "../pilot.js";
 
 import type {
   ApiFromModules,
@@ -20,8 +23,11 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   access: typeof access;
+  budget: typeof budget;
+  checks: typeof checks;
   health: typeof health;
   household: typeof household;
+  pilot: typeof pilot;
 }>;
 
 /**
