@@ -11,6 +11,9 @@ importers:
       '@ai-sdk/google':
         specifier: ^4.0.0
         version: 4.0.148(zod@4.6.7)
+      '@convex-dev/workos':
+        specifier: ^0.0.3
+        version: 0.0.3(convex@1.52.0(react@19.3.1))(react@19.3.1)
       '@fontsource-variable/fraunces':
         specifier: ^5.0.0
         version: 5.3.2
@@ -160,6 +163,12 @@ packages:
   '@chat-adapter/catalog@4.49.0':
     resolution: {integrity: sha512-YGKiOb9MQRq4sT6IUm9faAsjTO2Aj8SYJb76eXbLUDWvHzOD4R8XA5n3Ve70gaBAA+tLksMuB7qRGNXMl4vB4g==}
     engines: {node: '>=20'}
+
+  '@convex-dev/workos@0.0.3':
+    resolution: {integrity: sha512-2gHEm8heSpwDakP+s81tXgHuBDUtUOOvt1RjsoiUJpxUmuF4Ln7mWJt+Dr/I0gCP1wuY2r1N62YIafgOXcbx9Q==}
+    peerDependencies:
+      convex: ^1.39.1
+      react: ^18.0.0 || ^19.0.0-0 || ^19.0.0
 
   '@edge-runtime/primitives@6.0.0':
     resolution: {integrity: sha512-FqoxaBT+prPBHBwE1WXS1ocnu/VLTQyZ6NMUBAdbP7N2hsFTTxMC/jMu2D/8GAlMQfxeuppcPuCUk/HO3fpIvA==}
@@ -1515,6 +1524,12 @@ snapshots:
       json-schema: 0.4.0
 
   '@chat-adapter/catalog@4.49.0': {}
+
+  '@convex-dev/workos@0.0.3(convex@1.52.0(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@workos-inc/authkit-react': 0.16.3(react@19.3.1)
+      convex: 1.52.0(react@19.3.1)
+      react: 19.3.1
 
   '@edge-runtime/primitives@6.0.0': {}
 

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.0",
+    "@convex-dev/workos": "^0.0.3",
     "@fontsource-variable/fraunces": "^5.0.0",
     "@fontsource-variable/source-sans-3": "^5.0.0",
     "@mastra/core": "^1.0.0",
