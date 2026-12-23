@@ -1,0 +1,8 @@
+worker
+.env
+.env.*
+!.env.example
+.git
+tests
+docs
+node_modules

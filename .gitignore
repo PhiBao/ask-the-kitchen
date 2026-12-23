@@ -17,3 +17,5 @@ test-results/
 .DS_Store
 legacy-notes/
 private-media/
+.vercel
+.env*
