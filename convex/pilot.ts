@@ -163,8 +163,8 @@ export const seedDemo = internalMutation({
     const demos = [
       {
         slug: "sweetgreen-georgetown",
-        name: "Sweetgreen — Georgetown",
-        address: "3333 M St NW, Washington, DC 20007",
+        name: "Sweetgreen — Wisconsin Ave",
+        address: "1044 Wisconsin Ave NW, Washington, DC 20007",
         timezone: "America/New_York",
         menuUrl: "https://www.sweetgreen.com/menu",
         publicSourceUrl: "https://www.sweetgreen.com/menu",

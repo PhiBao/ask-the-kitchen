@@ -13,7 +13,10 @@ import type * as budget from "../budget.js";
 import type * as checks from "../checks.js";
 import type * as health from "../health.js";
 import type * as household from "../household.js";
+import type * as menus from "../menus.js";
+import type * as model from "../model.js";
 import type * as pilot from "../pilot.js";
+import type * as providers from "../providers.js";
 
 import type {
   ApiFromModules,
@@ -27,7 +30,10 @@ declare const fullApi: ApiFromModules<{
   checks: typeof checks;
   health: typeof health;
   household: typeof household;
+  menus: typeof menus;
+  model: typeof model;
   pilot: typeof pilot;
+  providers: typeof providers;
 }>;
 
 /**

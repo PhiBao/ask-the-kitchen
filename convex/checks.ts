@@ -23,14 +23,27 @@ export const branches = query({
   args: {},
   handler: async (ctx) => {
     const rows = await ctx.db.query("branches").take(50);
-    return rows.map((b) => ({
-      slug: b.slug,
-      name: b.name,
-      address: b.address,
-      timezone: b.timezone,
-      hasMenuUrl: !!b.menuUrl,
-      menuUrl: b.menuUrl ?? null,
-    }));
+    const now = Date.now();
+    const out = [];
+    for (const b of rows) {
+      const grants = await ctx.db
+        .query("grants")
+        .withIndex("by_branch_slotStart", (q: any) => q.eq("branch", b._id))
+        .collect();
+      const callable = grants.some(
+        (g: any) => g.revokedAt === undefined && g.consumedAt === undefined && g.slotEnd > now && g.slotStart <= now,
+      );
+      out.push({
+        slug: b.slug,
+        name: b.name,
+        address: b.address,
+        timezone: b.timezone,
+        hasMenuUrl: !!b.menuUrl,
+        menuUrl: b.menuUrl ?? null,
+        callable,
+      });
+    }
+    return out;
   },
 });
 
