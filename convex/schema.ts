@@ -73,6 +73,7 @@ export default defineSchema({
     timezone: v.string(),
     menuUrl: v.optional(v.string()),
     publicSourceUrl: v.string(),
+    rehearsal: v.optional(v.boolean()),
   }).index("by_slug", ["slug"]),
 
   grants: defineTable({

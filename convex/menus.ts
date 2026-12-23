@@ -51,6 +51,7 @@ export const loadForProvider = internalQuery({
         address: branch.address,
         menuUrl: branch.menuUrl ?? null,
         publicSourceUrl: branch.publicSourceUrl,
+        rehearsal: branch.rehearsal === true,
       },
     };
   },

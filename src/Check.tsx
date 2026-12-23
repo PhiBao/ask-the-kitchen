@@ -137,6 +137,9 @@ export function CheckPage() {
         <p className="lead">{check.branchAddress} · {check.timezone}</p>
         <PhaseLine stage={check.stage} />
         <p className="hint">Topics: {check.targets.map((t) => TARGET_LABELS[t as Target]).join(", ") || "none yet"}</p>
+        {check.branchMatchStatus === "rehearsal" ? (
+          <p className="notice">Technical rehearsal · the person answering is a consenting simulated staff member, not a restaurant. This run is not restaurant validation and cannot be published as proof.</p>
+        ) : null}
         {check.isOwner ? null : <p className="hint">You are collaborating as an editor. Only the owner can start calls, listen to audio or review quotes.</p>}
       </header>
 

@@ -12,7 +12,7 @@ import os
 from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 import control
 from transport import ConsentDecision, dial_and_wait_consent, run_live_interview
@@ -49,6 +49,26 @@ def _validate_attempt(payload: Any) -> dict[str, Any] | None:
     if not isinstance(slot_expiry, (int, float)):
         return None
     return {"attemptId": attempt_id, "questions": clean, "slotExpiry": int(slot_expiry)}
+
+
+@app.get("/twiml/forward")
+async def twiml_forward() -> Response:
+    """Validation-only TwiML bridge: forwards to the founder's own phone.
+
+    Used solely for technical rehearsals; not a product dependency. Fails
+    closed if no valid forwarding number is configured.
+    """
+    import re
+    from xml.sax.saxutils import escape
+
+    target = os.environ.get("TWILIO_FORWARD_TO", "").strip()
+    if not re.fullmatch(r"\+\d{8,15}", target):
+        return Response(status_code=503)
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<Response><Dial timeout="25">' + escape(target) + "</Dial></Response>"
+    )
+    return Response(content=xml, media_type="application/xml", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/health")
@@ -152,7 +172,7 @@ async def run_call(attempt: dict[str, Any]) -> None:
         callback_number=str(os.environ.get("CALLBACK_NUMBER") or "the callback number in the written authorization"),
         branch_name=str(claim.get("branchName") or "the restaurant"),
         participant_identity="staff",
-        timeout_s=12.0,
+        timeout_s=15.0,
     )
     import asyncio
 

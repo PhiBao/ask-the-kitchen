@@ -13,7 +13,7 @@
 - **Auth:** WorkOS
 - **AI models:** Token Factory `nvidia/Nemotron-3.5-Super-VL` via Mastra (OpenAI-compatible); optional `gemini-3.5-flash-lite` path if a Google key is configured
 - **Started:** 2026-12-23T03:40:00Z
-- **Last updated:** 2026-12-23T04:31:00Z
+- **Last updated:** 2026-12-23T04:56:00Z
 
 ## Partner evidence
 
@@ -62,6 +62,9 @@ Dispatch at most once: authorize/cancel, worker claim, ordered events, audio upl
 
 ### 2026-12-23 - b1d3878
 Anchored staff words: alignment action, exact-quote validation, owner review (candidate → staffSaid), protected media handler verifying WorkOS JWTs.
+
+### 2026-12-23 - working tree (continued)
+Live consent transport probe passed with a consenting founder phone via the Twilio validation bridge: real outbound call through Photon SIP/LiveKit, AssemblyAI TTS prompt, keypad `1` captured and accepted; timer now starts after prompt playout (`worker/transport.py`, `worker/tests/test_transport.py`). Added validation-only `/twiml/forward` in the worker and a clearly labelled rehearsal branch mode (Treg match skipped only for `rehearsal: true` branches; the check page labels it "Technical rehearsal · simulated staff, not a restaurant"). Honest scope: this is a technical rehearsal, not restaurant validation.
 
 ### 2026-12-23 - working tree
 Working browser flow: four-step new-check wizard (branch, photo or registered URL menu, dishes, topics), check page with plan approval, live turns, owner audio review and unresolved-first evidence rendering. No restaurant has been called yet; pilot calling stays blocked until founder grants and a verified test line exist.

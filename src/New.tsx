@@ -240,7 +240,11 @@ export function NewCheck() {
                   <strong>{b.name}</strong>
                   <span>{b.address}</span>
                   <span className="hint">
-                    {b.callable ? "Calling slot open now (authorization required)" : "Menu planning only · calling not authorized for this branch"}
+                    {(b as any).isRehearsal
+                      ? "Technical rehearsal · simulated staff — not a restaurant"
+                      : b.callable
+                        ? "Calling slot open now (authorization required)"
+                        : "Menu planning only · calling not authorized for this branch"}
                   </span>
                 </button>
               </li>

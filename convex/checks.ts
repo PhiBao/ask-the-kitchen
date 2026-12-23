@@ -46,6 +46,7 @@ export const branches = query({
         hasMenuUrl: !!b.menuUrl,
         menuUrl: b.menuUrl ?? null,
         callable,
+        isRehearsal: b.rehearsal === true,
       });
     }
     return out;
@@ -371,7 +372,10 @@ export const authorize = mutation({
     if (prior?.resultId) return prior.resultId;
 
     if (check.stage !== "review" || check.questions.length < 1) throw new Error("invalid");
-    if (check.branchMatchStatus !== "matched" || !check.branchMatchedAt) throw new Error("invalid");
+    const branchForAuth = await ctx.db.get("branches", check.branch);
+    const rehearsalBranch = branchForAuth?.rehearsal === true;
+    const expectedStatus = rehearsalBranch ? "rehearsal" : "matched";
+    if (check.branchMatchStatus !== expectedStatus || !check.branchMatchedAt) throw new Error("invalid");
     if (Date.now() - check.branchMatchedAt > 15 * 60 * 1000) throw new Error("invalid");
 
     const permit = await ctx.db

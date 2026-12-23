@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import time
 import uuid
 from dataclasses import dataclass
@@ -88,6 +89,8 @@ class TransportSession:
     participant_identity: str = ""
     room_name: str = ""
     on_after_consent_dtmf: object | None = None
+    error: str | None = None
+    trace: list[str] | None = None
 
     async def close(self) -> None:
         try:
@@ -122,14 +125,18 @@ async def dial_and_wait_consent(
     branch_name: str,
     participant_identity: str,
     test_only: bool = False,
-    timeout_s: float = 12.0,
+    timeout_s: float = 15.0,
 ) -> TransportSession:
     """Dial via the configured Photon SIP trunk and wait for keypad consent.
 
     Subscribes to nothing. Returns a session whose room can be used for the
     interview only when decision is CONSENTED.
     """
+    from datetime import timedelta
+
+    from livekit import api as lkapi
     from livekit import rtc
+    from livekit.agents.utils import http_context
     from livekit.api import CreateSIPParticipantRequest, LiveKitAPI
     from livekit.plugins import assemblyai
 
@@ -145,8 +152,11 @@ async def dial_and_wait_consent(
     gate = ConsentGate(expected_identity=participant_identity, timeout_s=timeout_s)
     waiter: asyncio.Future[ConsentDecision] = asyncio.get_running_loop().create_future()
 
+    trace: list[str] = []
+
     def on_dtmf(dtmf) -> None:
         ident = dtmf.participant.identity if dtmf.participant else None
+        trace.append(f"dtmf id={ident} digit={dtmf.digit} decided={gate.decision}")
         if gate.decision is not None:
             hook = session.on_after_consent_dtmf
             if hook is not None and (ident is None or ident == participant_identity):
@@ -158,16 +168,33 @@ async def dial_and_wait_consent(
 
     room.on("sip_dtmf_received", on_dtmf)
 
+    for ev_name in ("participant_connected", "participant_disconnected", "track_published", "track_subscribed", "disconnected"):
+        def _mk(name):
+            def _h(*args):
+                ident = getattr(args[0], "identity", None) if args else None
+                trace.append(f"event {name} {ident or ''}".strip())
+            return _h
+        room.on(ev_name, _mk(ev_name))
+
     session = TransportSession(
         decision=ConsentDecision.FAILED, room=room, api=api,
         participant_identity=participant_identity, room_name=room_name,
     )
+    session.trace = trace
     try:
-        await room.connect(url, api_key, options=rtc.RoomOptions(auto_subscribe=False))
-        tts = assemblyai.TTS(api_key=assembly_key, voice="aai-montgomery", sample_rate=24000)
+        token = (
+            lkapi.AccessToken(api_key, api_secret)
+            .with_identity("atk-agent")
+            .with_name("Ask the Kitchen")
+            .with_ttl(timedelta(minutes=10))
+            .with_grants(lkapi.VideoGrants(room_join=True, room=room_name, can_publish=True, can_subscribe=True, can_publish_data=True))
+            .to_jwt()
+        )
+        await room.connect(url, token, options=rtc.RoomOptions(auto_subscribe=False))
         source = rtc.AudioSource(24000, 1)
         track = rtc.LocalAudioTrack.create_audio_track("mic", source)
         await room.local_participant.publish_track(track)
+        trace.append("local track published")
         session.source, session.track = source, track
 
         req = CreateSIPParticipantRequest(
@@ -177,20 +204,32 @@ async def dial_and_wait_consent(
             participant_identity=participant_identity,
             participant_name="Kitchen staff",
             wait_until_answered=True,
-            ringing_timeout=25,
-            max_call_duration=180,
+            ringing_timeout=timedelta(seconds=25),
+            max_call_duration=timedelta(seconds=180),
         )
         await api.sip.create_sip_participant(req)
+        trace.append("sip participant created")
+        session.trace = trace
 
+        frame_count = 0
+        async with http_context.open():
+            tts = assemblyai.TTS(api_key=assembly_key, voice="aai-montgomery", sample_rate=24000)
+            async for out in tts.synthesize(disclosure_text(caller_org, callback_number, branch_name, test_only=test_only)):
+                await source.capture_frame(out.frame)
+                frame_count += 1
+            await source.wait_for_playout()
+        trace.append(f"disclosure frames={frame_count}")
         gate.begin()
-        await _say(source, tts, disclosure_text(caller_org, callback_number, branch_name, test_only=test_only))
+        trace.append("consent window open")
         try:
             session.decision = await asyncio.wait_for(asyncio.shield(waiter), timeout=timeout_s + 2)
         except asyncio.TimeoutError:
             session.decision = gate.check_timeout() or ConsentDecision.TIMEOUT
         return session
-    except Exception:
+    except Exception as exc:
         session.decision = ConsentDecision.FAILED
+        msg = f"{type(exc).__name__}: {str(exc)[:240]}"
+        session.error = re.sub(r"\+?\d{7,}", "<number>", msg)
         return session
 
 
@@ -209,7 +248,12 @@ async def _probe() -> int:
         test_only=True,
     )
     elapsed = round(time.monotonic() - started, 2)
-    print(f"probe: decision={session.decision.value} elapsed_s={elapsed} room_open=False-after-close")
+    for line in (session.trace or [])[-14:]:
+        print("trace:", line)
+    if session.error:
+        print(f"probe: decision={session.decision.value} elapsed_s={elapsed} error={session.error}")
+    else:
+        print(f"probe: decision={session.decision.value} elapsed_s={elapsed} room_open=False-after-close")
     await session.close()
     return 0 if session.decision is ConsentDecision.CONSENTED else 1
 
@@ -340,6 +384,10 @@ class LiveInterviewIO:
 
     async def say(self, text: str) -> None:
         await _say(self.source, self.tts, text)
+        try:
+            await self.source.wait_for_playout()
+        except Exception:
+            pass
 
     async def recv_turn(self, timeout_s: float):
         try:
@@ -378,30 +426,32 @@ class LiveInterviewIO:
 
 async def run_live_interview(session: TransportSession, questions: list[dict], emit, *, staff_identity: str):
     """Wire AssemblyAI STT/TTS to the bounded interview after keypad consent."""
+    from livekit.agents.utils import http_context
     from livekit.plugins import assemblyai
     from interview import Interview
 
     api_key = os.environ["ASSEMBLYAI_API_KEY"]
-    stt_client = assemblyai.STT(api_key=api_key, model="assemblyai-stt-3-7-realtime-agent", sample_rate=16000)
-    tts = assemblyai.TTS(api_key=api_key, voice="aai-montgomery", sample_rate=24000)
-    io = LiveInterviewIO(session, stt_client, tts, staff_identity=staff_identity)
-    interview = Interview(
-        questions,
-        emit=emit,
-        say=io.say,
-        recv_turn=io.recv_turn,
-        clock=lambda: int(time.monotonic() * 1000),
-        closed_event=io.closed,
-    )
-    io.interview = interview
-    session.on_after_consent_dtmf = lambda digit: interview.withdraw() if digit == "9" else None
-    await io.start()
-    try:
-        reason = await interview.run()
-    finally:
-        await io.stop_subscription()
-        await io.close()
-        session.on_after_consent_dtmf = None
+    async with http_context.open():
+        stt_client = assemblyai.STT(api_key=api_key, model="assemblyai-stt-3-7-realtime-agent", sample_rate=16000)
+        tts = assemblyai.TTS(api_key=api_key, voice="aai-montgomery", sample_rate=24000)
+        io = LiveInterviewIO(session, stt_client, tts, staff_identity=staff_identity)
+        interview = Interview(
+            questions,
+            emit=emit,
+            say=io.say,
+            recv_turn=io.recv_turn,
+            clock=lambda: int(time.monotonic() * 1000),
+            closed_event=io.closed,
+        )
+        io.interview = interview
+        session.on_after_consent_dtmf = lambda digit: interview.withdraw() if digit == "9" else None
+        await io.start()
+        try:
+            reason = await interview.run()
+        finally:
+            await io.stop_subscription()
+            await io.close()
+            session.on_after_consent_dtmf = None
     audio = None
     if interview.state.status != "withdrawn":
         audio = io.recorder.to_wav()

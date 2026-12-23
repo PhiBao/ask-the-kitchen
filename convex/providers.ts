@@ -97,19 +97,22 @@ export const runMenu = internalAction({
     if (info.revision !== args.revision) return { ok: false, code: "stale" };
 
     let matched: PlaceItem | null = null;
-    try {
-      const result = await lookupBranch(info.branch);
-      matched = result.matched;
-    } catch (err) {
-      return { ok: false, code: err instanceof Error && err.message === "lookupUnavailable" ? "lookupUnavailable" : "lookupUnavailable" };
-    }
-    if (!matched) {
-      await ctx.runMutation(internal.menus.commitMatch, {
-        id: args.checkId,
-        revision: args.revision,
-        status: "mismatch",
-      });
-      return { ok: false, code: "branchMismatch" };
+    const isRehearsal = info.branch.rehearsal === true;
+    if (!isRehearsal) {
+      try {
+        const result = await lookupBranch(info.branch);
+        matched = result.matched;
+      } catch {
+        return { ok: false, code: "lookupUnavailable" };
+      }
+      if (!matched) {
+        await ctx.runMutation(internal.menus.commitMatch, {
+          id: args.checkId,
+          revision: args.revision,
+          status: "mismatch",
+        });
+        return { ok: false, code: "branchMismatch" };
+      }
     }
 
     let modelInput: MenuModelInput;
@@ -140,8 +143,8 @@ export const runMenu = internalAction({
       id: args.checkId,
       revision: args.revision,
       menu: extracted.items,
-      branchMatchStatus: "matched",
-      placeName: matched.name ?? null,
+      branchMatchStatus: isRehearsal ? "rehearsal" : "matched",
+      placeName: matched?.name ?? null,
     });
     return { ok: true };
   },

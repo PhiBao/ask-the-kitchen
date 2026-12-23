@@ -31,6 +31,7 @@ export const enrollBranch = internalMutation({
     timezone: v.string(),
     menuUrl: v.optional(v.string()),
     publicSourceUrl: v.string(),
+    rehearsal: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const existing = await ctx.db

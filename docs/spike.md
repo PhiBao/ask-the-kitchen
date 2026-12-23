@@ -6,7 +6,13 @@
 - Verified installed SDK signatures: `CreateSIPParticipantRequest` fields (`sip_trunk_id`, `sip_call_to`, `room_name`, `participant_identity`, `wait_until_answered`, `ringing_timeout`, `max_call_duration`), room `sip_dtmf_received` event with `SipDTMF(code, digit, participant)`, `assemblyai.TTS.synthesize` yielding audio frames, and `assemblyai.STT.stream()` / `SpeechStream.push_frame`.
 - Implemented `worker/transport.py`: nothing is subscribed to or recorded before keypad consent; disclosure names the AI caller, purpose, recording/transcription/sharing and press-9 decline; 12s keypad window; room cleanup on close.
 - Unit tests (`worker/tests/test_transport.py`, 6 passed): key 1 consents, key 9 declines (terminal), timeout without digits, unrelated digits and wrong participant ignored, late digit after deadline is a timeout, disclosure content.
-- **Live probe not run:** `--probe` requires `TEST_LINE_E164` set to a founder-verified test line with explicit clearance to dial it. It correctly refused (exit 2) because no such line/clearance was provided in this build session. No restaurants were contacted.
+- **Live probe (same-day addendum, 2026-12-23):** founder approved using their own phone as a consenting test participant via the Twilio validation bridge (Twilio US number forwarding to the founder through our worker's `/twiml/forward`). Real calls through Photon → LiveKit SIP → Twilio bridge → founder phone.
+  - First attempts surfaced three real bugs, all fixed: (1) `room.connect` needs a signed LiveKit access JWT, not the API key (401); (2) AssemblyAI plugins must run inside `livekit.agents.utils.http_context.open()` outside the worker runtime; (3) `ringing_timeout`/`max_call_duration` are protobuf `Duration` fields (must use `timedelta`).
+  - The keypad `1` DTMF event does traverse the Twilio `<Dial>` bridge correctly (`dtmf id=atk-tester digit=1`). A probe where the founder pressed too early produced zero DTMF events; when pressed after the prompt it arrived.
+  - The 12-second consent timer originally began before the prompt finished playing, so the keypress landed after the window and the probe reported `timeout`. Fixed: `gate.begin()` runs after the prompt finishes playout (`AudioSource.wait_for_playout`), window is 15 s.
+  - Final probe: **`probe: decision=consented elapsed_s=27.29`** (exit 0), room closed after the call. Prior timeout path observed earlier (`decision=timeout`).
+  - The Twilio number's voice webhook now points at our worker's `/twiml/forward`; Chorus worker is not used. Twilio is a validation bridge only, not a product dependency or claimed sponsor.
+  - No restaurant was contacted.
 
 ## T07 — Model, Treg and Firecrawl provider check (2026-12-23)
 
