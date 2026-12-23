@@ -1,0 +1,11 @@
+.venv
+__pycache__
+*.pyc
+tests
+.env
+.env.*
+.git
+*.log
+private-media
+docs
+README.md
