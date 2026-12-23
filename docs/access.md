@@ -28,6 +28,7 @@ Private routes (`/check/:id` signed in, owner review, pass creation) require the
 
 ## Build / deploy state
 
-- App code at the UI/telemetry review: commit `6396ae8` (Vercel production deployed from this tree; Convex prod deployed through the same function set; worker Fly v11 with bridge-key gate and Sentry sanitizer).
-- Tests at review: `pnpm test` (Vitest) and `worker/.venv/bin/python -m pytest worker/tests -q` pass; `pnpm build` passes; `pnpm exec playwright test` 11/11 pass.
+- App code at the UI/telemetry review: commit `6396ae8`; Wave 3 recovery/budget/pass-expiry improvements committed at `5f49512` (Vercel production deployed from the same tree; Convex prod deployed after the malformed-id fix; worker Fly v11 with bridge-key gate and Sentry sanitizer).
+- Tests after Wave 3 improvements: `pnpm test` = 64 Vitest pass, `worker/.venv/bin/python -m pytest worker/tests -q` = 33 pass; `pnpm build` passes; `pnpm exec playwright test` 11/11 pass.
+- Gate 2.5 review and Wave 3 decision/recheck: `PRODUCT_REVIEW.md`; Gate 3 draft held until Gate 3A.
 - Final Gate 3 head/rev is recorded in the external submission draft (`~/common/discovery/buildbreak-week-2/build/submission/SUBMISSION.md`); nothing has been submitted to the event platform.
